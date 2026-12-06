@@ -9,7 +9,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +38,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Surface
@@ -88,6 +92,7 @@ import by.kucha.app.data.Pile
 import by.kucha.app.data.containersLabel
 import by.kucha.app.data.fmt
 import by.kucha.app.data.plural
+import by.kucha.app.ui.theme.Kc
 import kotlinx.coroutines.launch
 
 private val pileShapes = listOf(
@@ -132,7 +137,7 @@ fun PileListPane(
 
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = Kc.listBackground,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButtonPosition = FabPosition.Center,
         // Портрет: две одинаковые «плавающие» кнопки. Ландшафт: закреплённая нижняя панель,
@@ -150,7 +155,7 @@ fun PileListPane(
         },
         bottomBar = {
             if (compactHeight) {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                Surface(color = Kc.listBackground) {
                     ActionRow(
                         showClear = piles.isNotEmpty(),
                         floating = false,
@@ -179,36 +184,17 @@ fun PileListPane(
                 // Ландшафт: вместо пирамиды — строка с названием и кнопкой обновлений,
                 // итог — компактной карточкой в одну строку
                 item(key = "header") {
-                    Row(
-                        Modifier.fillMaxWidth().height(56.dp).padding(start = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "Куча",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Clip,
-                            modifier = Modifier.weight(1f),
-                        )
-                        UpdateButton()
-                    }
+                    UpdateHeader(title = "Бурт", modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                 }
                 item(key = "summary") {
                     SummaryCard(piles, Modifier.animateItem().padding(top = 4.dp, bottom = 8.dp), compact = true)
                 }
             } else {
                 item(key = "header") {
-                    // Своя строка для кнопки обновлений: её сообщения раскрываются влево
-                    // в этой строке и не перекрывают пирамиду
+                    // Кнопка обновлений в своей строке: всплывашки встроены в разметку
+                    // и не перекрывают пирамиду
                     Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth().height(48.dp),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            UpdateButton()
-                        }
+                        UpdateHeader()
                         Spacer(Modifier.height(4.dp))
                         PyramidHeader(Modifier.align(Alignment.CenterHorizontally))
                     }
@@ -296,8 +282,9 @@ private fun SummaryCard(piles: List<Pile>, modifier: Modifier = Modifier, compac
         modifier = modifier.fillMaxWidth(),
         shape = if (compact) MaterialTheme.shapes.large else MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            // В светлой теме — насыщенная карточка для контраста
+            containerColor = if (Kc.light) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = if (Kc.light) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onTertiaryContainer,
         ),
     ) {
         if (compact) {
@@ -335,26 +322,40 @@ private fun ActionRow(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val light = Kc.light
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             androidx.compose.animation.AnimatedVisibility(visible = showClear, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
                 if (floating) {
                     ExtendedFloatingActionButton(
                         onClick = onClear,
-                        containerColor = scheme.secondaryContainer,
-                        contentColor = scheme.onSecondaryContainer,
-                        modifier = Modifier.fillMaxWidth(),
+                        // Светлая тема: белая кнопка с рамкой на сером фоне
+                        containerColor = if (light) scheme.surfaceContainerLowest else scheme.secondaryContainer,
+                        contentColor = if (light) scheme.onSurface else scheme.onSecondaryContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (light) Modifier.border(1.dp, scheme.outlineVariant, FloatingActionButtonDefaults.extendedFabShape) else Modifier),
                     ) { ActionContent(Icons.Filled.Delete, "Очистить") }
                 } else {
                     FilledTonalButton(
                         onClick = onClear,
+                        colors = if (light) ButtonDefaults.filledTonalButtonColors(
+                            containerColor = scheme.surfaceContainerLowest,
+                            contentColor = scheme.onSurface,
+                        ) else ButtonDefaults.filledTonalButtonColors(),
+                        border = if (light) BorderStroke(1.dp, scheme.outlineVariant) else null,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) { ActionContent(Icons.Filled.Delete, "Очистить") }
                 }
             }
         }
         if (floating) {
-            ExtendedFloatingActionButton(onClick = onAdd, modifier = Modifier.weight(1f)) {
+            ExtendedFloatingActionButton(
+                onClick = onAdd,
+                containerColor = if (light) scheme.primary else scheme.primaryContainer,
+                contentColor = if (light) scheme.onPrimary else scheme.onPrimaryContainer,
+                modifier = Modifier.weight(1f),
+            ) {
                 ActionContent(Icons.Filled.Add, "Новый бурт")
             }
         } else {
@@ -464,6 +465,11 @@ private fun PileCard(
                     onLongClickLabel = "Переименовать",
                 ),
             shape = shape,
+            border = when {
+                dark -> null
+                selected -> BorderStroke(1.5.dp, scheme.primary)
+                else -> BorderStroke(1.dp, scheme.outlineVariant)
+            },
             colors = CardDefaults.cardColors(
                 containerColor = when {
                     selected -> scheme.secondaryContainer

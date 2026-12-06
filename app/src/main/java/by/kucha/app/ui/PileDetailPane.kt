@@ -49,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
@@ -78,6 +79,7 @@ import by.kucha.app.data.Pile
 import by.kucha.app.data.containersLabel
 import by.kucha.app.data.fmt
 import by.kucha.app.data.shareText
+import by.kucha.app.ui.theme.Kc
 import kotlin.math.abs
 
 @Composable
@@ -104,7 +106,7 @@ fun PileDetailPane(
 
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = Kc.detailBackground,
         topBar = {
             val nav: @Composable () -> Unit = {
                 if (showBack) {
@@ -143,7 +145,7 @@ fun PileDetailPane(
                     navigationIcon = nav,
                     actions = actions,
                     scrollBehavior = scrollBehavior,
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Kc.detailBackground),
                 )
             } else {
                 MediumFlexibleTopAppBar(
@@ -152,6 +154,7 @@ fun PileDetailPane(
                     navigationIcon = nav,
                     actions = actions,
                     scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Kc.detailBackground),
                 )
             }
         },
@@ -239,8 +242,9 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
         modifier = modifier.fillMaxWidth().then(if (compact) Modifier.heightIn(min = 120.dp) else Modifier),
         shape = if (compact) MaterialTheme.shapes.large else MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            // В светлой теме — насыщенная карточка основного цвета
+            containerColor = if (Kc.light) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+            contentColor = if (Kc.light) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
         ),
     ) {
         Box(Modifier.fillMaxWidth()) {
@@ -251,7 +255,7 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
                     .size(if (compact) 140.dp else 200.dp)
                     .graphicsLayer { rotationZ = spin }
                     .clip(MaterialShapes.SoftBurst.toShape())
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    .background(if (Kc.light) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
             )
             Column(
                 Modifier.padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 14.dp else 22.dp)
@@ -288,13 +292,17 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
 @Composable
 private fun SectionCard(modifier: Modifier = Modifier, emphasized: Boolean = false, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val dark = scheme.surface.luminance() < 0.5f
+    val light = Kc.light
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLow),
-        // Главный блок ввода слегка подсвечен рамкой цвета темы
-        border = if (emphasized) androidx.compose.foundation.BorderStroke(1.dp, scheme.primary.copy(alpha = 0.35f)) else null,
+        colors = CardDefaults.cardColors(containerColor = Kc.card),
+        // Главный блок ввода подсвечен рамкой цвета темы (в светлой теме — ярче)
+        border = when {
+            emphasized && light -> androidx.compose.foundation.BorderStroke(1.5.dp, scheme.primary)
+            emphasized -> androidx.compose.foundation.BorderStroke(1.dp, scheme.primary.copy(alpha = 0.35f))
+            else -> Kc.cardBorder
+        },
     ) { content() }
 }
 
@@ -353,10 +361,11 @@ private fun BottomRowCard(pile: Pile, store: KuchaStore) {
 @Composable
 private fun TopRowCard(pile: Pile, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val dim = scheme.onSurfaceVariant.copy(alpha = 0.62f)
+    val light = Kc.light
+    val dim = scheme.onSurfaceVariant.copy(alpha = if (light) 0.8f else 0.62f)
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = scheme.surfaceContainer,
+        color = if (light) scheme.surfaceContainerHigh else scheme.surfaceContainer,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -410,6 +419,12 @@ private fun MassCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolean
                                 onSelect(option)
                             }
                         },
+                        colors = if (Kc.light) ToggleButtonDefaults.toggleButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            checkedContainerColor = MaterialTheme.colorScheme.primary,
+                            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                        ) else ToggleButtonDefaults.toggleButtonColors(),
                         shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes()
                         else ButtonGroupDefaults.connectedTrailingButtonShapes(),
                         modifier = Modifier.weight(1f).height(if (compact) 48.dp else 56.dp),

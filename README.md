@@ -1,6 +1,6 @@
-<!-- Баннер добавим позже: ![Куча](docs/images/splash.png) -->
+<!-- Баннер добавим позже: ![Бурт](docs/images/splash.png) -->
 
-<h1 align="center">Куча</h1>
+<h1 align="center">Бурт</h1>
 
 <p align="center">
   Быстрый расчёт массы бурта из контейнеров: ввёл нижний ряд, получил тонны.<br/>
@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://developer.android.com/about/versions/12"><img src="https://img.shields.io/badge/API-31%2B-brightgreen.svg?style=flat" alt="API 31+"></a>
-  <img src="https://img.shields.io/badge/version-1.4-informational.svg?style=flat" alt="Version 1.4">
+  <img src="https://img.shields.io/badge/version-1.5-informational.svg?style=flat" alt="Version 1.5">
   <a href="https://github.com/gomelbelarus/Kucha/actions/workflows/build.yml"><img src="https://github.com/gomelbelarus/Kucha/actions/workflows/build.yml/badge.svg" alt="Build"></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-100%25-7F52FF.svg?style=flat&logo=kotlin&logoColor=white" alt="Kotlin"></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack%20Compose-UI-4285F4.svg?style=flat&logo=jetpackcompose&logoColor=white" alt="Compose"></a>
@@ -25,7 +25,7 @@
 
 ## О приложении
 
-**Куча** считает массу бурта, уложенного из контейнеров в два яруса. Вводите длину и ширину нижнего ряда, выбираете массу контейнера, и приложение сразу показывает количество контейнеров и общий вес в тоннах. Можно вести сколько угодно буртов, переименовывать их и делиться расчётом. Все данные хранятся только на телефоне: без аккаунта и регистрации, работает офлайн.
+**Бурт** считает массу бурта, уложенного из контейнеров в два яруса. Вводите длину и ширину нижнего ряда, выбираете массу контейнера, и приложение сразу показывает количество контейнеров и общий вес в тоннах. Можно вести сколько угодно буртов, переименовывать их и делиться расчётом. Все данные хранятся только на телефоне: без аккаунта и регистрации, работает офлайн.
 
 ### Коротко
 
@@ -211,7 +211,7 @@ Kucha/
 
 ## Лицензия
 
-**Куча** распространяется на условиях лицензии Apache License 2.0. Подробности в файле [LICENSE](LICENSE).
+**Бурт** распространяется на условиях лицензии Apache License 2.0. Подробности в файле [LICENSE](LICENSE).
 
 ```
 Copyright 2026 gomelbelarus

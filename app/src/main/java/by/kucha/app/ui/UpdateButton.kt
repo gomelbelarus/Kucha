@@ -2,31 +2,42 @@ package by.kucha.app.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,89 +51,110 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import by.kucha.app.update.Updater
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 
-/** Состояние «пилюли» обновлений. */
-private sealed interface Pill {
-    data object Idle : Pill
-    data object Checking : Pill
-    data object CheckedOk : Pill                                   // тихая проверка при запуске: просто ✓
-    data class Message(val text: String, val ok: Boolean) : Pill
-    data class Available(val info: Updater.CheckResult.Available) : Pill
-    data class Downloading(val info: Updater.CheckResult.Available, val progress: Float) : Pill
-    data object Installing : Pill
+private sealed interface Bubble {
+    data class Toast(val text: String, val ok: Boolean) : Bubble
+    data class Update(val info: Updater.CheckResult.Available) : Bubble
+    data class Progress(val info: Updater.CheckResult.Available, val progress: Float, val text: String) : Bubble
 }
 
 /** Проверяем при запуске один раз за жизнь процесса (не при каждом повороте экрана). */
-private var startupChecked = false
+private var autoChecked = false
+
+/** Та же «пружинистая» анимация появления всплывашки, что и в версии 1.2. */
+private fun bubbleEnter(origin: TransformOrigin) =
+    scaleIn(spring(dampingRatio = 0.6f, stiffness = 500f), initialScale = 0.6f, transformOrigin = origin) + fadeIn()
+
+private fun bubbleExit(origin: TransformOrigin) =
+    scaleOut(targetScale = 0.8f, transformOrigin = origin) + fadeOut()
 
 /**
- * Кнопка обновлений, которая «вырастает» в пилюлю влево, в своей строке над пирамидой —
- * поэтому сообщения никогда не перекрывают изображение.
+ * Строка с кнопкой «Проверить обновления» (анимации как в 1.2), но всплывашки
+ * встроены в разметку, а не висят поверх экрана — поэтому ничего не перекрывают:
+ *  - короткое сообщение («Вы используете актуальную версию») появляется слева от кнопки, в её строке;
+ *  - карточка «Установить обновление?» и прогресс загрузки появляются под кнопкой
+ *    и плавно раздвигают содержимое ниже.
+ *  - при запуске приложение само проверяет обновления (в кнопке крутится индикатор).
  *
- *  - при запуске приложение само проверяет обновления (кнопка крутится);
- *  - есть обновление → пилюля «Установить обновление X?», тап — скачивание и установка;
- *  - ручная проверка без обновлений → «Вы используете актуальную версию».
+ * @param title необязательный заголовок слева (в ландшафте — название приложения).
  */
 @Composable
-fun UpdateButton(modifier: Modifier = Modifier) {
+fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val preview = LocalInspectionMode.current
     val rotation = remember { Animatable(0f) }
-    var state by remember { mutableStateOf<Pill>(Pill.Idle) }
+    var checking by remember { mutableStateOf(false) }
+    var justChecked by remember { mutableStateOf(false) }
+    var bubble by remember { mutableStateOf<Bubble?>(null) }
 
-    // Автоматически сворачиваем короткие сообщения
-    LaunchedEffect(state) {
-        when (state) {
-            is Pill.Message -> { delay(2800); state = Pill.Idle }
-            Pill.CheckedOk -> { delay(1600); state = Pill.Idle }
-            else -> Unit
+    // Видимость отдельно для сообщения и для карточки — у каждой своя анимация
+    val toastVisible = remember { MutableTransitionState(false) }
+    val cardVisible = remember { MutableTransitionState(false) }
+    var shownToast by remember { mutableStateOf<Bubble.Toast?>(null) }
+    var shownCard by remember { mutableStateOf<Bubble?>(null) }
+
+    LaunchedEffect(bubble) {
+        when (val b = bubble) {
+            is Bubble.Toast -> { shownToast = b; toastVisible.targetState = true; cardVisible.targetState = false }
+            is Bubble.Update, is Bubble.Progress -> { shownCard = b; cardVisible.targetState = true; toastVisible.targetState = false }
+            null -> { toastVisible.targetState = false; cardVisible.targetState = false }
         }
+        if (bubble is Bubble.Toast) {
+            delay(2600)
+            bubble = null
+        }
+    }
+    LaunchedEffect(justChecked) {
+        if (justChecked) { delay(1500); justChecked = false }
     }
 
     // Проверка при запуске
     LaunchedEffect(Unit) {
-        if (startupChecked || preview) return@LaunchedEffect
-        startupChecked = true
-        delay(600)
-        state = Pill.Checking
+        if (autoChecked || preview) return@LaunchedEffect
+        autoChecked = true
+        delay(700)
+        checking = true
+        val started = System.currentTimeMillis()
         val r = Updater.check()
-        if (state != Pill.Checking) return@LaunchedEffect
-        state = when (r) {
-            is Updater.CheckResult.Available -> { haptics.confirm(); Pill.Available(r) }
-            Updater.CheckResult.UpToDate -> Pill.CheckedOk
-            else -> Pill.Idle // без сети / не настроено — при старте молчим
+        val elapsed = System.currentTimeMillis() - started
+        if (elapsed < 900) delay(900 - elapsed)
+        checking = false
+        when (r) {
+            is Updater.CheckResult.Available -> if (bubble == null) { haptics.confirm(); bubble = Bubble.Update(r) }
+            Updater.CheckResult.UpToDate -> justChecked = true // короткая галочка в кнопке, без текста
+            else -> Unit // без сети при старте молчим
         }
     }
 
     fun check() {
-        if (state == Pill.Checking || state is Pill.Downloading || state == Pill.Installing) return
+        if (checking || bubble is Bubble.Progress) return
         haptics.tap()
+        checking = true
         scope.launch { rotation.animateTo(rotation.value + 360f, spring(dampingRatio = 0.5f, stiffness = 180f)) }
-        state = Pill.Checking
         scope.launch {
             val started = System.currentTimeMillis()
             val r = Updater.check()
             val elapsed = System.currentTimeMillis() - started
-            if (elapsed < 700) delay(700 - elapsed)
-            state = when (r) {
-                Updater.CheckResult.UpToDate -> { haptics.confirm(); Pill.Message("Вы используете актуальную версию", true) }
-                Updater.CheckResult.NotConfigured -> { haptics.tick(); Pill.Message("Источник обновлений не указан", false) }
-                is Updater.CheckResult.Error -> { haptics.reject(); Pill.Message(r.message, false) }
-                is Updater.CheckResult.Available -> { haptics.confirm(); Pill.Available(r) }
+            if (elapsed < 700) delay(700 - elapsed) // чтобы анимация успела «покрутиться»
+            checking = false
+            bubble = when (r) {
+                Updater.CheckResult.UpToDate -> { haptics.confirm(); Bubble.Toast("Вы используете актуальную версию", true) }
+                Updater.CheckResult.NotConfigured -> { haptics.tick(); Bubble.Toast("Источник обновлений не указан", false) }
+                is Updater.CheckResult.Error -> { haptics.reject(); Bubble.Toast(r.message, false) }
+                is Updater.CheckResult.Available -> { haptics.confirm(); Bubble.Update(r) }
             }
         }
     }
@@ -131,158 +163,172 @@ fun UpdateButton(modifier: Modifier = Modifier) {
         haptics.confirm()
         if (!Updater.canInstall(context)) {
             Updater.openInstallPermissionSettings(context)
-            state = Pill.Message("Разрешите установку и нажмите ещё раз", false)
-            scope.launch { delay(3000); if (state is Pill.Message || state == Pill.Idle) state = Pill.Available(info) }
+            bubble = Bubble.Toast("Разрешите установку и нажмите ещё раз", false)
+            scope.launch { delay(2700); bubble = Bubble.Update(info) }
             return
         }
         scope.launch {
             runCatching {
-                state = Pill.Downloading(info, 0f)
-                val apk = Updater.download(context, info.apkUrl) { p -> state = Pill.Downloading(info, p) }
-                state = Pill.Installing
+                bubble = Bubble.Progress(info, 0f, "Загрузка…")
+                val apk = Updater.download(context, info.apkUrl) { p ->
+                    bubble = Bubble.Progress(info, p, "Загрузка… ${(p * 100).toInt()}%")
+                }
+                bubble = Bubble.Progress(info, 1f, "Установка…")
                 Updater.install(context, apk)
-                delay(5000)
-                if (state == Pill.Installing) state = Pill.Idle
+                delay(4000)
+                bubble = null
             }.onFailure {
                 haptics.reject()
-                state = Pill.Message("Не удалось скачать обновление", false)
+                bubble = Bubble.Toast("Не удалось скачать обновление", false)
             }
         }
     }
 
-    val scheme = MaterialTheme.colorScheme
-    val s = state
-    val container by animateColorAsState(
-        when (s) {
-            is Pill.Available, is Pill.Downloading, Pill.Installing -> scheme.primaryContainer
-            is Pill.Message -> if (s.ok) scheme.tertiaryContainer else scheme.surfaceContainerHighest
-            Pill.CheckedOk -> scheme.tertiaryContainer
-            else -> scheme.secondaryContainer
-        },
-        label = "pillColor",
-    )
-    val content = when (s) {
-        is Pill.Available, is Pill.Downloading, Pill.Installing -> scheme.onPrimaryContainer
-        is Pill.Message, Pill.CheckedOk -> if (s is Pill.Message && !s.ok) scheme.onSurface else scheme.onTertiaryContainer
-        else -> scheme.onSecondaryContainer
-    }
-
-    val label: String? = when (s) {
-        is Pill.Message -> s.text
-        is Pill.Available -> "Установить обновление ${s.info.version}?"
-        is Pill.Downloading -> "Загрузка ${(s.progress * 100).toInt()}%"
-        Pill.Installing -> "Установка…"
-        else -> null
-    }
-    var lastLabel by remember { mutableStateOf("") }
-    if (label != null) lastLabel = label
-
-    val pillClick: (() -> Unit)? = when (s) {
-        is Pill.Available -> ({ install(s.info) })
-        is Pill.Message -> ({ haptics.tap(); state = Pill.Idle })
-        else -> null
-    }
-
-    Surface(
-        shape = CircleShape,
-        color = container,
-        contentColor = content,
-        modifier = modifier.height(44.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Крестик «не сейчас» для предложения обновиться
-            AnimatedVisibility(
-                visible = s is Pill.Available,
-                enter = scaleIn() + fadeIn(),
-                exit = scaleOut() + fadeOut(),
-            ) {
-                Box(
-                    Modifier.size(44.dp).clip(CircleShape).clickable { haptics.tap(); state = Pill.Idle },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Filled.Close, contentDescription = "Не сейчас", modifier = Modifier.size(18.dp)) }
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Заголовок и сообщение делят место слева от кнопки; сообщение может лечь поверх заголовка
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (title != null) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visibleState = toastVisible,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    enter = bubbleEnter(TransformOrigin(1f, 0.5f)),
+                    exit = bubbleExit(TransformOrigin(1f, 0.5f)),
+                ) {
+                    shownToast?.let { ToastBubble(it, onClick = { haptics.tap(); bubble = null }) }
+                }
             }
 
-            // Текст «вырастает» из кнопки влево
-            AnimatedVisibility(
-                visible = label != null,
-                modifier = Modifier.weight(1f, fill = false),
-                enter = expandHorizontally(spring(dampingRatio = 0.75f, stiffness = 380f), expandFrom = Alignment.End) + fadeIn(),
-                exit = shrinkHorizontally(spring(dampingRatio = 1f, stiffness = 500f), shrinkTowards = Alignment.End) + fadeOut(),
-            ) {
-                PillText(lastLabel, pillClick, startPadding = if (s is Pill.Available) 0.dp else 18.dp)
-            }
-
-            // Круглая кнопка справа — всегда на месте
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .clickable {
-                        when (s) {
-                            is Pill.Available -> install(s.info)
-                            else -> check()
-                        }
+            FilledTonalIconButton(
+                onClick = {
+                    when (val b = bubble) {
+                        is Bubble.Update -> install(b.info)
+                        else -> check()
                     }
-                    .semantics { contentDescription = "Проверить обновления" },
-                contentAlignment = Alignment.Center,
+                },
+                shapes = IconButtonDefaults.shapes(),
+                modifier = Modifier.size(40.dp),
             ) {
                 AnimatedContent(
-                    targetState = s.iconKey(),
+                    targetState = when {
+                        checking -> 1
+                        justChecked -> 2
+                        else -> 0
+                    },
                     transitionSpec = { (scaleIn(spring(dampingRatio = 0.5f)) + fadeIn()) togetherWith (scaleOut() + fadeOut()) },
-                    label = "pillIcon",
-                ) { key ->
-                    when (key) {
-                        "checking", "installing" -> LoadingIndicator(Modifier.size(30.dp), color = content)
-                        "downloading" -> CircularWavyProgressIndicator(
-                            progress = { (state as? Pill.Downloading)?.progress ?: 1f },
-                            modifier = Modifier.size(26.dp),
-                            color = content,
-                        )
-                        "ok" -> Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp))
-                        "info" -> Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(20.dp))
-                        "available" -> Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(24.dp))
+                    label = "updIcon",
+                ) { st ->
+                    when (st) {
+                        1 -> LoadingIndicator(Modifier.size(28.dp))
+                        2 -> Icon(Icons.Filled.Check, contentDescription = "Актуальная версия", modifier = Modifier.size(20.dp))
                         else -> Icon(
                             Icons.Filled.Refresh,
-                            contentDescription = null,
+                            contentDescription = "Проверить обновления",
                             modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation.value },
                         )
                     }
                 }
             }
         }
+
+        // Карточка обновления — под кнопкой, раздвигает содержимое, а не закрывает его
+        AnimatedVisibility(
+            visibleState = cardVisible,
+            enter = expandVertically(spring(dampingRatio = 0.8f, stiffness = 400f), expandFrom = Alignment.Top) +
+                bubbleEnter(TransformOrigin(1f, 0f)),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + bubbleExit(TransformOrigin(1f, 0f)),
+        ) {
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.TopEnd) {
+                when (val b = shownCard) {
+                    is Bubble.Update -> UpdateBubble(
+                        info = b.info,
+                        onInstall = { install(b.info) },
+                        onClose = { haptics.tap(); bubble = null },
+                    )
+                    is Bubble.Progress -> ProgressBubble(b)
+                    else -> Unit
+                }
+            }
+        }
     }
 }
 
-private fun Pill.iconKey(): String = when (this) {
-    Pill.Checking -> "checking"
-    Pill.Installing -> "installing"
-    is Pill.Downloading -> "downloading"
-    Pill.CheckedOk -> "ok"
-    is Pill.Message -> if (ok) "ok" else "info"
-    is Pill.Available -> "available"
-    Pill.Idle -> "idle"
+@Composable
+private fun ToastBubble(b: Bubble.Toast, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shadowElevation = 6.dp,
+        modifier = Modifier.padding(end = 8.dp).widthIn(max = 300.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (b.ok) Icons.Filled.CheckCircle else Icons.Filled.Info,
+                contentDescription = null,
+                tint = if (b.ok) MaterialTheme.colorScheme.inversePrimary else MaterialTheme.colorScheme.inverseOnSurface,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(b.text, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+private fun sizeMb(bytes: Long): String =
+    if (bytes <= 0) "" else " · " + String.format(Locale.forLanguageTag("ru"), "%.1f МБ", bytes / 1_048_576.0)
+
+@Composable
+private fun UpdateBubble(info: Updater.CheckResult.Available, onInstall: () -> Unit, onClose: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shadowElevation = 4.dp,
+        modifier = Modifier.widthIn(max = 300.dp),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f, fill = false)) {
+                    Text("Установить обновление?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Версия ${info.version}${sizeMb(info.sizeBytes)}", style = MaterialTheme.typography.bodySmall)
+                }
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Закрыть") }
+            }
+            Spacer(Modifier.height(4.dp))
+            Button(onClick = onInstall, shapes = ButtonDefaults.shapes()) {
+                Text("Установить")
+            }
+        }
+    }
 }
 
 @Composable
-private fun PillText(text: String, onClick: (() -> Unit)?, startPadding: androidx.compose.ui.unit.Dp) {
-    val base = Modifier.height(44.dp)
-    Box(
-        (if (onClick != null) base.clip(CircleShape).clickable(onClick = onClick) else base)
-            .padding(start = startPadding, end = 2.dp),
-        contentAlignment = Alignment.CenterStart,
+private fun ProgressBubble(b: Bubble.Progress) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shadowElevation = 4.dp,
+        modifier = Modifier.width(260.dp),
     ) {
-        AnimatedContent(
-            targetState = text,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "pillText",
-        ) { t ->
-            Text(
-                t,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Версия ${b.info.version}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            LinearWavyProgressIndicator(progress = { b.progress })
+            Text(b.text, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

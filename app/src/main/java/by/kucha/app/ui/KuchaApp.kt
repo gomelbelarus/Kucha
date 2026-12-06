@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import by.kucha.app.data.KuchaStore
+import by.kucha.app.ui.theme.Kc
 
 /**
  * Корневой экран.
@@ -51,7 +52,7 @@ fun KuchaApp(store: KuchaStore, initialSelectedId: Long? = null) {
     if (selectedId != null && store.get(selectedId) == null) selectedId = null
 
     val motion = MaterialTheme.motionScheme
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(color = Kc.listBackground) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 600.dp
             // Телефон в ландшафте: высоты мало — компактная раскладка без перекрытий
@@ -65,7 +66,7 @@ fun KuchaApp(store: KuchaStore, initialSelectedId: Long? = null) {
                     maxWidth < 1000.dp -> maxWidth / 2
                     else -> 420.dp
                 }
-                Row(Modifier.fillMaxSize()) {
+                val listPane: @Composable () -> Unit = {
                     PileListPane(
                         store = store,
                         selectedId = selectedId,
@@ -73,11 +74,22 @@ fun KuchaApp(store: KuchaStore, initialSelectedId: Long? = null) {
                         compactHeight = compactHeight,
                         modifier = Modifier.width(listWidth).fillMaxHeight(),
                     )
+                }
+                // Телефон в ландшафте: список, «Очистить» и «Новый бурт» — справа, под большой палец,
+                // бурт — слева. На развёрнутом Fold порядок обычный: список слева.
+                val listOnRight = compactHeight
+                Row(Modifier.fillMaxSize()) {
+                    if (!listOnRight) listPane()
                     Box(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .padding(top = 8.dp, end = 8.dp, bottom = 8.dp)
+                            .padding(
+                                start = if (listOnRight) 8.dp else 0.dp,
+                                end = if (listOnRight) 0.dp else 8.dp,
+                                top = 8.dp,
+                                bottom = 8.dp,
+                            )
                             .clip(MaterialTheme.shapes.extraLarge)
                     ) {
                         AnimatedContent(
@@ -89,7 +101,7 @@ fun KuchaApp(store: KuchaStore, initialSelectedId: Long? = null) {
                             label = "detail",
                         ) { id ->
                             val pile = store.get(id)
-                            if (pile == null) EmptyDetail()
+                            if (pile == null) EmptyDetail(listOnRight)
                             else PileDetailPane(
                                 store = store,
                                 pileId = pile.id,
@@ -100,6 +112,7 @@ fun KuchaApp(store: KuchaStore, initialSelectedId: Long? = null) {
                             )
                         }
                     }
+                    if (listOnRight) listPane()
                 }
             } else {
                 BackHandler(enabled = selectedId != null) { selectedId = null }
@@ -144,11 +157,11 @@ fun KuchaApp(store: KuchaStore, initialSelectedId: Long? = null) {
 }
 
 @Composable
-private fun EmptyDetail() {
+private fun EmptyDetail(listOnRight: Boolean = false) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface),
+            .background(Kc.detailBackground),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -160,7 +173,7 @@ private fun EmptyDetail() {
             )
             Spacer(Modifier.height(24.dp))
             Text(
-                "Выберите бурт слева\nили создайте новый",
+                if (listOnRight) "Выберите бурт справа\nили создайте новый" else "Выберите бурт слева\nили создайте новый",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
