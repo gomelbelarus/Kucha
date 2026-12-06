@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Kucha" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/ic_bg</item>
+    </style>
+</resources>

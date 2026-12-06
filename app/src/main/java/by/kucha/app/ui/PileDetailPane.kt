@@ -1,0 +1,377 @@
+package by.kucha.app.ui
+
+import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import by.kucha.app.data.KuchaStore
+import by.kucha.app.data.MASS_OPTIONS
+import by.kucha.app.data.Pile
+import by.kucha.app.data.containersLabel
+import by.kucha.app.data.fmt
+import by.kucha.app.data.shareText
+import kotlin.math.abs
+
+@Composable
+fun PileDetailPane(
+    store: KuchaStore,
+    pileId: Long,
+    showBack: Boolean,
+    onBack: () -> Unit,
+    onDeleted: () -> Unit,
+) {
+    val pile = store.get(pileId) ?: return
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    var showRename by rememberSaveable { mutableStateOf(false) }
+    var showDelete by rememberSaveable { mutableStateOf(false) }
+    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.surface,
+        topBar = {
+            MediumFlexibleTopAppBar(
+                title = { Text(pile.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                subtitle = { Text("Бурт в 2 яруса") },
+                navigationIcon = {
+                    if (showBack) {
+                        IconButton(onClick = { haptics.tap(); onBack() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                        }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { haptics.tap(); showRename = true }) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Переименовать")
+                    }
+                    IconButton(onClick = {
+                        haptics.tap()
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, pile.shareText())
+                        }
+                        context.startActivity(Intent.createChooser(send, pile.name))
+                    }) {
+                        Icon(Icons.Filled.Share, contentDescription = "Поделиться")
+                    }
+                    IconButton(onClick = { haptics.tap(); showDelete = true }) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Удалить бурт")
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { padding ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 340.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp,
+                top = padding.calculateTopPadding() + 4.dp,
+                bottom = maxOf(padding.calculateBottomPadding(), imeBottom) + 24.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "hero", span = { GridItemSpan(maxLineSpan) }) { TotalCard(pile) }
+            item(key = "bottom") { BottomRowCard(pile, store) }
+            item(key = "top") { TopRowCard(pile) }
+            item(key = "mass") { MassCard(pile) { store.setMass(pile.id, it) } }
+        }
+    }
+
+    if (showRename) {
+        RenameDialog(
+            initial = pile.name,
+            onDismiss = { showRename = false },
+            onConfirm = {
+                haptics.confirm()
+                store.rename(pile.id, it)
+                showRename = false
+            },
+        )
+    }
+    if (showDelete) {
+        AlertDialog(
+            onDismissRequest = { showDelete = false },
+            icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+            title = { Text("Удалить «${pile.name}»?") },
+            text = { Text("Бурт будет удалён без возможности восстановления.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    haptics.confirm()
+                    showDelete = false
+                    store.deletePile(pile.id)
+                    onDeleted()
+                }) { Text("Удалить") }
+            },
+            dismissButton = { TextButton(onClick = { haptics.tap(); showDelete = false }) { Text("Отмена") } },
+        )
+    }
+}
+
+/** Большая карточка «Всего в бурте». */
+@Composable
+private fun TotalCard(pile: Pile) {
+    val total = pile.totalTons
+    val motion = MaterialTheme.motionScheme
+    val animated by animateFloatAsState(total.toFloat(), motion.slowEffectsSpec(), label = "total")
+    val spin by animateFloatAsState(
+        targetValue = ((total * 7) % 360).toFloat() + (pile.mass * 90).toFloat(),
+        animationSpec = motion.slowSpatialSpec(),
+        label = "spin",
+    )
+    val shown = if (abs(animated - total) < 0.001) fmt(total) else fmt(Math.round(animated).toLong())
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+    ) {
+        Box(Modifier.fillMaxWidth()) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 48.dp, y = (-36).dp)
+                    .size(200.dp)
+                    .graphicsLayer { rotationZ = spin }
+                    .clip(MaterialShapes.SoftBurst.toShape())
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+            )
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 22.dp)) {
+                Text("Всего в бурте", style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        shown,
+                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 64.sp, lineHeight = 72.sp),
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("т", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(containersLabel(pile.totalContainers), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionCard(content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.surface.luminance() < 0.5f
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLow),
+    ) { content() }
+}
+
+@Composable
+private fun RowHeader(title: String, subtitle: String, tons: Double, badge: String) {
+    val scheme = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(36.dp).clip(MaterialShapes.Cookie4Sided.toShape()).background(scheme.secondaryContainer))
+            Text(badge, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = scheme.onSecondaryContainer)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("${fmt(tons)} т", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.primary)
+    }
+}
+
+@Composable
+private fun BottomRowCard(pile: Pile, store: KuchaStore) {
+    val focusManager = LocalFocusManager.current
+    SectionCard {
+        Column(Modifier.padding(16.dp)) {
+            RowHeader(
+                title = "Нижний ряд",
+                subtitle = "${fmt(pile.lengthValue)} × ${fmt(pile.widthValue)} = ${fmt(pile.bottomCount)} конт.",
+                tons = pile.bottomTons,
+                badge = "1",
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                NumField(
+                    value = pile.length,
+                    label = "Длина, шт",
+                    onValueChange = { store.setLength(pile.id, it) },
+                    imeAction = ImeAction.Next,
+                    onIme = { focusManager.moveFocus(FocusDirection.Next) },
+                    modifier = Modifier.weight(1f),
+                )
+                NumField(
+                    value = pile.width,
+                    label = "Ширина, шт",
+                    onValueChange = { store.setWidth(pile.id, it) },
+                    imeAction = ImeAction.Done,
+                    onIme = { focusManager.clearFocus() },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopRowCard(pile: Pile) {
+    SectionCard {
+        Column(Modifier.padding(16.dp)) {
+            RowHeader(
+                title = "Верхний ряд",
+                subtitle = "считается автоматически",
+                tons = pile.topTons,
+                badge = "2",
+            )
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    "${fmt(pile.topLength)} × ${fmt(pile.topWidth)} = ${fmt(pile.topCount)} конт.",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MassCard(pile: Pile, onSelect: (Double) -> Unit) {
+    val haptics = rememberHaptics()
+    SectionCard {
+        Column(Modifier.padding(16.dp)) {
+            Text("Масса контейнера", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(12.dp))
+            // Expressive «соединённая» группа переключателей
+            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                MASS_OPTIONS.forEachIndexed { i, option ->
+                    val checked = pile.mass == option
+                    ToggleButton(
+                        checked = checked,
+                        onCheckedChange = {
+                            if (!checked) {
+                                haptics.toggle(true)
+                                onSelect(option)
+                            }
+                        },
+                        shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        else ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                        modifier = Modifier.weight(1f).height(56.dp),
+                    ) {
+                        AnimatedVisibility(checked, enter = expandHorizontally(), exit = shrinkHorizontally()) {
+                            Row {
+                                Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                            }
+                        }
+                        Text("${fmt(option)} т", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumField(
+    value: String,
+    label: String,
+    onValueChange: (String) -> Unit,
+    imeAction: ImeAction,
+    onIme: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { raw -> onValueChange(raw.filter { it.isDigit() }.take(4)) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.titleLarge,
+        shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = imeAction),
+        keyboardActions = KeyboardActions(onAny = { onIme() }),
+        modifier = modifier,
+    )
+}
