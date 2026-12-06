@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://developer.android.com/about/versions/12"><img src="https://img.shields.io/badge/API-31%2B-brightgreen.svg?style=flat" alt="API 31+"></a>
-  <img src="https://img.shields.io/badge/version-1.1-informational.svg?style=flat" alt="Version 1.1">
+  <img src="https://img.shields.io/badge/version-1.2-informational.svg?style=flat" alt="Version 1.2">
   <a href="https://github.com/gomelbelarus/Kucha/actions/workflows/build.yml"><img src="https://github.com/gomelbelarus/Kucha/actions/workflows/build.yml/badge.svg" alt="Build"></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-100%25-7F52FF.svg?style=flat&logo=kotlin&logoColor=white" alt="Kotlin"></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack%20Compose-UI-4285F4.svg?style=flat&logo=jetpackcompose&logoColor=white" alt="Compose"></a>

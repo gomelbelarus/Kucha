@@ -15,8 +15,8 @@ class KuchaStore(private val prefs: SharedPreferences?) {
     init {
         load()
         if (prefs != null && piles.isEmpty() && !prefs.getBoolean("seeded", false)) {
-            // Пример из исходной Excel-таблицы: 15×10 (+14×9) по 0,5 т = 138 т
-            piles += Pile(name = "Бурт №1", length = "15", width = "10", mass = 0.5)
+            // Начальный пример: нижний ряд 22×7 (+ верхний 21×6) = 280 конт.
+            piles += Pile(name = "Бурт №1", length = "22", width = "7", mass = 0.5)
             prefs.edit().putBoolean("seeded", true).apply()
             save()
         }

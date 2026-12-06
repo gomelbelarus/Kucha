@@ -94,6 +94,9 @@ fun PileDetailPane(
     var showRename by rememberSaveable { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
     val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    // Пока открыта клавиатура, показываем только итог и «Нижний ряд»:
+    // второстепенные блоки не выглядывают из-под клавиатуры
+    val imeVisible = imeBottom > 0.dp
 
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -144,8 +147,10 @@ fun PileDetailPane(
         ) {
             item(key = "hero", span = { GridItemSpan(maxLineSpan) }) { TotalCard(pile) }
             item(key = "bottom") { BottomRowCard(pile, store) }
-            item(key = "top") { TopRowCard(pile) }
-            item(key = "mass") { MassCard(pile) { store.setMass(pile.id, it) } }
+            if (!imeVisible) {
+                item(key = "top") { TopRowCard(pile, Modifier.animateItem()) }
+                item(key = "mass") { MassCard(pile, Modifier.animateItem()) { store.setMass(pile.id, it) } }
+            }
         }
     }
 
@@ -230,13 +235,15 @@ private fun TotalCard(pile: Pile) {
 }
 
 @Composable
-private fun SectionCard(content: @Composable () -> Unit) {
+private fun SectionCard(modifier: Modifier = Modifier, emphasized: Boolean = false, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminance() < 0.5f
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLow),
+        // Главный блок ввода слегка подсвечен рамкой цвета темы
+        border = if (emphasized) androidx.compose.foundation.BorderStroke(1.dp, scheme.primary.copy(alpha = 0.35f)) else null,
     ) { content() }
 }
 
@@ -260,7 +267,7 @@ private fun RowHeader(title: String, subtitle: String, tons: Double, badge: Stri
 @Composable
 private fun BottomRowCard(pile: Pile, store: KuchaStore) {
     val focusManager = LocalFocusManager.current
-    SectionCard {
+    SectionCard(emphasized = true) {
         Column(Modifier.padding(16.dp)) {
             RowHeader(
                 title = "Нижний ряд",
@@ -291,36 +298,49 @@ private fun BottomRowCard(pile: Pile, store: KuchaStore) {
     }
 }
 
+/** Компактный второстепенный блок: верхний ряд считается сам, акцент — на нижнем ряду. */
 @Composable
-private fun TopRowCard(pile: Pile) {
-    SectionCard {
-        Column(Modifier.padding(16.dp)) {
-            RowHeader(
-                title = "Верхний ряд",
-                subtitle = "считается автоматически",
-                tons = pile.topTons,
-                badge = "2",
-            )
-            Spacer(Modifier.height(12.dp))
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+private fun TopRowCard(pile: Pile, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val dim = scheme.onSurfaceVariant.copy(alpha = 0.62f)
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = scheme.surfaceContainer,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(28.dp).clip(MaterialShapes.Cookie4Sided.toShape()).background(scheme.surfaceContainerHighest))
+                Text("2", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Верхний ряд", style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant)
                 Text(
-                    "${fmt(pile.topLength)} × ${fmt(pile.topWidth)} = ${fmt(pile.topCount)} конт.",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    "${fmt(pile.topLength)} × ${fmt(pile.topWidth)} = ${fmt(pile.topCount)} конт. · авто",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = dim,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Text(
+                "${fmt(pile.topTons)} т",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurfaceVariant,
+            )
         }
     }
 }
 
 @Composable
-private fun MassCard(pile: Pile, onSelect: (Double) -> Unit) {
+private fun MassCard(pile: Pile, modifier: Modifier = Modifier, onSelect: (Double) -> Unit) {
     val haptics = rememberHaptics()
-    SectionCard {
+    SectionCard(modifier) {
         Column(Modifier.padding(16.dp)) {
             Text("Масса контейнера", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
