@@ -54,16 +54,23 @@ fun KuchaApp(store: KuchaStore, initialSelectedId: Long? = null) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 600.dp
+            // Телефон в ландшафте: высоты мало — компактная раскладка без перекрытий
+            val compactHeight = maxHeight < 480.dp
             if (wide) {
                 LaunchedEffect(Unit) {
                     if (selectedId == null) selectedId = store.piles.firstOrNull()?.id
                 }
-                val listWidth = if (maxWidth < 1000.dp) maxWidth / 2 else 420.dp
+                val listWidth = when {
+                    compactHeight -> (maxWidth * 0.42f).coerceIn(300.dp, 400.dp)
+                    maxWidth < 1000.dp -> maxWidth / 2
+                    else -> 420.dp
+                }
                 Row(Modifier.fillMaxSize()) {
                     PileListPane(
                         store = store,
                         selectedId = selectedId,
                         onSelect = { selectedId = it },
+                        compactHeight = compactHeight,
                         modifier = Modifier.width(listWidth).fillMaxHeight(),
                     )
                     Box(
@@ -87,6 +94,7 @@ fun KuchaApp(store: KuchaStore, initialSelectedId: Long? = null) {
                                 store = store,
                                 pileId = pile.id,
                                 showBack = false,
+                                compactHeight = compactHeight,
                                 onBack = {},
                                 onDeleted = { selectedId = null },
                             )
@@ -116,6 +124,7 @@ fun KuchaApp(store: KuchaStore, initialSelectedId: Long? = null) {
                             store = store,
                             selectedId = null,
                             onSelect = { selectedId = it },
+                            compactHeight = compactHeight,
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {
@@ -123,6 +132,7 @@ fun KuchaApp(store: KuchaStore, initialSelectedId: Long? = null) {
                             store = store,
                             pileId = pile.id,
                             showBack = true,
+                            compactHeight = compactHeight,
                             onBack = { selectedId = null },
                             onDeleted = { selectedId = null },
                         )

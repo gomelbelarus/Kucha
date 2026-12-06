@@ -6,6 +6,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,7 +35,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -101,9 +107,9 @@ fun PileListPane(
     selectedId: Long?,
     onSelect: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    compactHeight: Boolean = false,
 ) {
     val listState = rememberLazyListState()
-    val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex < 2 } }
     val piles = store.piles
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
@@ -129,29 +135,33 @@ fun PileListPane(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButtonPosition = FabPosition.Center,
+        // Портрет: две одинаковые «плавающие» кнопки. Ландшафт: закреплённая нижняя панель,
+        // список заканчивается над ней — ничего не перекрывается.
         floatingActionButton = {
-            // «Очистить» слева и «Новый бурт» справа — симметрично
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AnimatedVisibility(visible = piles.isNotEmpty(), enter = scaleIn(), exit = scaleOut()) {
-                    ExtendedFloatingActionButton(
-                        onClick = { haptics.tap(); confirmClear = true },
-                        expanded = fabExpanded,
-                        icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                        text = { Text("Очистить") },
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            if (!compactHeight) {
+                ActionRow(
+                    showClear = piles.isNotEmpty(),
+                    floating = true,
+                    onClear = { haptics.tap(); confirmClear = true },
+                    onAdd = { haptics.confirm(); onSelect(store.createPile().id) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+            }
+        },
+        bottomBar = {
+            if (compactHeight) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                    ActionRow(
+                        showClear = piles.isNotEmpty(),
+                        floating = false,
+                        onClear = { haptics.tap(); confirmClear = true },
+                        onAdd = { haptics.confirm(); onSelect(store.createPile().id) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                     )
                 }
-                Spacer(Modifier.weight(1f))
-                ExtendedFloatingActionButton(
-                    onClick = { haptics.confirm(); onSelect(store.createPile().id) },
-                    expanded = fabExpanded,
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("Новый бурт") },
-                )
             }
         },
     ) { padding ->
@@ -161,27 +171,51 @@ fun PileListPane(
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
                 top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding() + 96.dp,
+                bottom = padding.calculateBottomPadding() + if (compactHeight) 12.dp else 96.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            item(key = "header") {
-                // Своя строка для кнопки обновлений: её сообщения раскрываются влево
-                // в этой строке и не перекрывают пирамиду
-                Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp)) {
+            if (compactHeight) {
+                // Ландшафт: вместо пирамиды — строка с названием и кнопкой обновлений,
+                // итог — компактной карточкой в одну строку
+                item(key = "header") {
                     Row(
-                        Modifier.fillMaxWidth().height(48.dp),
-                        horizontalArrangement = Arrangement.End,
+                        Modifier.fillMaxWidth().height(56.dp).padding(start = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Text(
+                            "Куча",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier.weight(1f),
+                        )
                         UpdateButton()
                     }
-                    Spacer(Modifier.height(4.dp))
-                    PyramidHeader(Modifier.align(Alignment.CenterHorizontally))
                 }
-            }
-            item(key = "summary") {
-                SummaryCard(piles, Modifier.animateItem().padding(bottom = 12.dp))
+                item(key = "summary") {
+                    SummaryCard(piles, Modifier.animateItem().padding(top = 4.dp, bottom = 8.dp), compact = true)
+                }
+            } else {
+                item(key = "header") {
+                    // Своя строка для кнопки обновлений: её сообщения раскрываются влево
+                    // в этой строке и не перекрывают пирамиду
+                    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().height(48.dp),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            UpdateButton()
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        PyramidHeader(Modifier.align(Alignment.CenterHorizontally))
+                    }
+                }
+                item(key = "summary") {
+                    SummaryCard(piles, Modifier.animateItem().padding(bottom = 12.dp))
+                }
             }
             if (piles.isEmpty()) {
                 item(key = "empty") { EmptyList(Modifier.animateItem()) }
@@ -249,31 +283,93 @@ fun PileListPane(
 }
 
 @Composable
-private fun SummaryCard(piles: List<Pile>, modifier: Modifier = Modifier) {
+private fun SummaryCard(piles: List<Pile>, modifier: Modifier = Modifier, compact: Boolean = false) {
     val total = piles.sumOf { it.totalTons }
     val containers = piles.sumOf { it.totalContainers }
     val animated by animateFloatAsState(total.toFloat(), MaterialTheme.motionScheme.slowEffectsSpec(), label = "sum")
     val shown = if (kotlin.math.abs(animated - total) < 0.001) fmt(total) else fmt(Math.round(animated).toLong())
+    val title = when (piles.size) {
+        0 -> "Всего"
+        else -> "Всего в ${piles.size} ${plural(piles.size.toLong(), "бурте", "буртах", "буртах")}"
+    }
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = if (compact) MaterialTheme.shapes.large else MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         ),
     ) {
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
-            Text(
-                when (piles.size) {
-                    0 -> "Всего"
-                    else -> "Всего в ${piles.size} ${plural(piles.size.toLong(), "бурте", "буртах", "буртах")}"
-                },
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Text("$shown т", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
-            Text(containersLabel(containers), style = MaterialTheme.typography.bodyMedium)
+        if (compact) {
+            Row(
+                Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(containersLabel(containers), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
+                Spacer(Modifier.width(12.dp))
+                Text("$shown т", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        } else {
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
+                Text(title, style = MaterialTheme.typography.labelLarge)
+                Text("$shown т", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
+                Text(containersLabel(containers), style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
+}
+
+/**
+ * «Очистить» и «Новый бурт» — всегда одинаковой ширины (по половине строки).
+ * floating = true — плавающие кнопки (портрет), false — обычные кнопки нижней панели (ландшафт).
+ */
+@Composable
+private fun ActionRow(
+    showClear: Boolean,
+    floating: Boolean,
+    onClear: () -> Unit,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            androidx.compose.animation.AnimatedVisibility(visible = showClear, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+                if (floating) {
+                    ExtendedFloatingActionButton(
+                        onClick = onClear,
+                        containerColor = scheme.secondaryContainer,
+                        contentColor = scheme.onSecondaryContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { ActionContent(Icons.Filled.Delete, "Очистить") }
+                } else {
+                    FilledTonalButton(
+                        onClick = onClear,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) { ActionContent(Icons.Filled.Delete, "Очистить") }
+                }
+            }
+        }
+        if (floating) {
+            ExtendedFloatingActionButton(onClick = onAdd, modifier = Modifier.weight(1f)) {
+                ActionContent(Icons.Filled.Add, "Новый бурт")
+            }
+        } else {
+            Button(onClick = onAdd, modifier = Modifier.weight(1f).height(52.dp)) {
+                ActionContent(Icons.Filled.Add, "Новый бурт")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionContent(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+    Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+    Spacer(Modifier.width(10.dp))
+    Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable

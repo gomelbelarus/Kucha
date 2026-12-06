@@ -118,14 +118,14 @@ class KuchaStore(private val prefs: SharedPreferences?) {
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
                     val rows = o.optJSONArray("rows") ?: JSONArray()
-                    var l = ""; var w = ""; var m = 0.5
+                    var l = ""; var w = ""; var m = 1.0
                     for (j in 0 until rows.length()) {
                         val r = rows.getJSONObject(j)
                         val rl = r.optString("l").filter(Char::isDigit)
                         val rw = r.optString("w").filter(Char::isDigit)
                         if ((rl.toLongOrNull() ?: 0) > 0 && (rw.toLongOrNull() ?: 0) > 0) {
                             l = rl; w = rw
-                            val rm = r.optString("m").replace(',', '.').toDoubleOrNull() ?: 0.5
+                            val rm = r.optString("m").replace(',', '.').toDoubleOrNull() ?: 1.0
                             m = if (rm >= 0.75) 1.0 else 0.5
                             break
                         }

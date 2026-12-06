@@ -21,8 +21,8 @@ android {
         applicationId = "by.kucha.app"
         minSdk = 31          // Android 12
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
 
         // Нативные библиотеки только для arm64-v8a
         ndk { abiFilters += "arm64-v8a" }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -85,11 +87,13 @@ fun PileDetailPane(
     showBack: Boolean,
     onBack: () -> Unit,
     onDeleted: () -> Unit,
+    compactHeight: Boolean = false,
 ) {
     val pile = store.get(pileId) ?: return
     val context = LocalContext.current
     val haptics = rememberHaptics()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = if (compactHeight) TopAppBarDefaults.pinnedScrollBehavior()
+    else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     var showRename by rememberSaveable { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
@@ -102,54 +106,88 @@ fun PileDetailPane(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            MediumFlexibleTopAppBar(
-                title = { Text(pile.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                subtitle = { Text("Бурт в 2 яруса") },
-                navigationIcon = {
-                    if (showBack) {
-                        IconButton(onClick = { haptics.tap(); onBack() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+            val nav: @Composable () -> Unit = {
+                if (showBack) {
+                    IconButton(onClick = { haptics.tap(); onBack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                    }
+                }
+            }
+            val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                IconButton(onClick = { haptics.tap(); showRename = true }) {
+                    Icon(Icons.Filled.Edit, contentDescription = "Переименовать")
+                }
+                IconButton(onClick = {
+                    haptics.tap()
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, pile.shareText())
+                    }
+                    context.startActivity(Intent.createChooser(send, pile.name))
+                }) {
+                    Icon(Icons.Filled.Share, contentDescription = "Поделиться")
+                }
+                IconButton(onClick = { haptics.tap(); showDelete = true }) {
+                    Icon(Icons.Filled.Delete, contentDescription = "Удалить бурт")
+                }
+            }
+            if (compactHeight) {
+                // Ландшафт: узкая шапка в одну строку, чтобы оставить место под расчёт
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(pile.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Бурт в 2 яруса", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { haptics.tap(); showRename = true }) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Переименовать")
-                    }
-                    IconButton(onClick = {
-                        haptics.tap()
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, pile.shareText())
-                        }
-                        context.startActivity(Intent.createChooser(send, pile.name))
-                    }) {
-                        Icon(Icons.Filled.Share, contentDescription = "Поделиться")
-                    }
-                    IconButton(onClick = { haptics.tap(); showDelete = true }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Удалить бурт")
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
+                    },
+                    navigationIcon = nav,
+                    actions = actions,
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                )
+            } else {
+                MediumFlexibleTopAppBar(
+                    title = { Text(pile.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    subtitle = { Text("Бурт в 2 яруса") },
+                    navigationIcon = nav,
+                    actions = actions,
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
     ) { padding ->
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 340.dp),
+            // Ландшафт: итог и масса — рядом, ввод размеров — на всю ширину под ними
+            columns = if (compactHeight) GridCells.Adaptive(minSize = 210.dp) else GridCells.Adaptive(minSize = 340.dp),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
                 top = padding.calculateTopPadding() + 4.dp,
-                bottom = maxOf(padding.calculateBottomPadding(), imeBottom) + 24.dp,
+                bottom = maxOf(padding.calculateBottomPadding(), imeBottom) + if (compactHeight) 16.dp else 24.dp,
             ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "hero", span = { GridItemSpan(maxLineSpan) }) { TotalCard(pile) }
-            item(key = "bottom") { BottomRowCard(pile, store) }
-            if (!imeVisible) {
-                item(key = "top") { TopRowCard(pile, Modifier.animateItem()) }
-                item(key = "mass") { MassCard(pile, Modifier.animateItem()) { store.setMass(pile.id, it) } }
+            if (compactHeight) {
+                item(key = "hero", span = { GridItemSpan(if (imeVisible) maxLineSpan else 1) }) {
+                    TotalCard(pile, compact = true, modifier = Modifier.animateItem())
+                }
+                if (!imeVisible) {
+                    item(key = "mass") {
+                        MassCard(pile, Modifier.animateItem().heightIn(min = 120.dp), compact = true) { store.setMass(pile.id, it) }
+                    }
+                }
+                item(key = "bottom", span = { GridItemSpan(maxLineSpan) }) { BottomRowCard(pile, store) }
+                if (!imeVisible) {
+                    item(key = "top", span = { GridItemSpan(maxLineSpan) }) { TopRowCard(pile, Modifier.animateItem()) }
+                }
+            } else {
+                item(key = "hero", span = { GridItemSpan(maxLineSpan) }) { TotalCard(pile) }
+                item(key = "bottom") { BottomRowCard(pile, store) }
+                if (!imeVisible) {
+                    item(key = "top") { TopRowCard(pile, Modifier.animateItem()) }
+                    item(key = "mass") { MassCard(pile, Modifier.animateItem()) { store.setMass(pile.id, it) } }
+                }
             }
         }
     }
@@ -186,7 +224,7 @@ fun PileDetailPane(
 
 /** Большая карточка «Всего в бурте». */
 @Composable
-private fun TotalCard(pile: Pile) {
+private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolean = false) {
     val total = pile.totalTons
     val motion = MaterialTheme.motionScheme
     val animated by animateFloatAsState(total.toFloat(), motion.slowEffectsSpec(), label = "total")
@@ -198,8 +236,8 @@ private fun TotalCard(pile: Pile) {
     val shown = if (abs(animated - total) < 0.001) fmt(total) else fmt(Math.round(animated).toLong())
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        modifier = modifier.fillMaxWidth().then(if (compact) Modifier.heightIn(min = 120.dp) else Modifier),
+        shape = if (compact) MaterialTheme.shapes.large else MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -209,26 +247,39 @@ private fun TotalCard(pile: Pile) {
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = 48.dp, y = (-36).dp)
-                    .size(200.dp)
+                    .offset(x = if (compact) 40.dp else 48.dp, y = if (compact) (-30).dp else (-36).dp)
+                    .size(if (compact) 140.dp else 200.dp)
                     .graphicsLayer { rotationZ = spin }
                     .clip(MaterialShapes.SoftBurst.toShape())
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
             )
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 22.dp)) {
-                Text("Всего в бурте", style = MaterialTheme.typography.titleMedium)
+            Column(
+                Modifier.padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 14.dp else 22.dp)
+            ) {
+                Text("Всего в бурте", style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         shown,
-                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 64.sp, lineHeight = 72.sp),
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = if (compact) 44.sp else 64.sp,
+                            lineHeight = if (compact) 50.sp else 72.sp,
+                        ),
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("т", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
+                    Text(
+                        "т",
+                        style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = if (compact) 6.dp else 10.dp),
+                    )
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(containersLabel(pile.totalContainers), style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(if (compact) 0.dp else 4.dp))
+                Text(
+                    containersLabel(pile.totalContainers),
+                    style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                )
             }
         }
     }
@@ -338,12 +389,15 @@ private fun TopRowCard(pile: Pile, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MassCard(pile: Pile, modifier: Modifier = Modifier, onSelect: (Double) -> Unit) {
+private fun MassCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolean = false, onSelect: (Double) -> Unit) {
     val haptics = rememberHaptics()
     SectionCard(modifier) {
-        Column(Modifier.padding(16.dp)) {
-            Text("Масса контейнера", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(12.dp))
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text("Масса контейнера", style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(if (compact) 10.dp else 12.dp))
             // Expressive «соединённая» группа переключателей
             Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                 MASS_OPTIONS.forEachIndexed { i, option ->
@@ -358,7 +412,7 @@ private fun MassCard(pile: Pile, modifier: Modifier = Modifier, onSelect: (Doubl
                         },
                         shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes()
                         else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.weight(1f).height(if (compact) 48.dp else 56.dp),
                     ) {
                         AnimatedVisibility(checked, enter = expandHorizontally(), exit = shrinkHorizontally()) {
                             Row {
