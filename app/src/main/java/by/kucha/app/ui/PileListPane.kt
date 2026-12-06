@@ -170,39 +170,8 @@ fun PileListPane(
             }
         },
     ) { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp,
-                top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding() + if (compactHeight) 12.dp else 96.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (compactHeight) {
-                // Ландшафт: вместо пирамиды — строка с названием и кнопкой обновлений,
-                // итог — компактной карточкой в одну строку
-                item(key = "header") {
-                    UpdateHeader(title = "Бурт", modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-                }
-                item(key = "summary") {
-                    SummaryCard(piles, Modifier.animateItem().padding(top = 4.dp, bottom = 8.dp), compact = true)
-                }
-            } else {
-                item(key = "header") {
-                    // Кнопка обновлений в своей строке: всплывашки встроены в разметку
-                    // и не перекрывают пирамиду
-                    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp)) {
-                        UpdateHeader()
-                        Spacer(Modifier.height(4.dp))
-                        PyramidHeader(Modifier.align(Alignment.CenterHorizontally))
-                    }
-                }
-                item(key = "summary") {
-                    SummaryCard(piles, Modifier.animateItem().padding(bottom = 12.dp))
-                }
-            }
+        // Карточки буртов — общий кусок для портрета и ландшафта
+        val pileItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
             if (piles.isEmpty()) {
                 item(key = "empty") { EmptyList(Modifier.animateItem()) }
             }
@@ -224,6 +193,51 @@ fun PileListPane(
                     onDelete = { deleteWithUndo(pile) },
                     modifier = Modifier.animateItem(),
                 )
+            }
+        }
+
+        if (compactHeight) {
+            // Ландшафт: шапка и итог закреплены (не уезжают под строку состояния),
+            // прокручивается только список буртов между ними и нижней панелью кнопок
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
+            ) {
+                UpdateHeader(title = "Бурт", modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
+                SummaryCard(piles, Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp), compact = true)
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    content = pileItems,
+                )
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp,
+                    top = padding.calculateTopPadding(),
+                    bottom = padding.calculateBottomPadding() + 96.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                item(key = "header") {
+                    // Кнопка обновлений в своей строке: подсказки встроены в разметку
+                    // и не перекрывают пирамиду
+                    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp)) {
+                        UpdateHeader()
+                        Spacer(Modifier.height(4.dp))
+                        PyramidHeader(Modifier.align(Alignment.CenterHorizontally))
+                    }
+                }
+                item(key = "summary") {
+                    SummaryCard(piles, Modifier.animateItem().padding(bottom = 12.dp))
+                }
+                pileItems()
             }
         }
     }

@@ -4,6 +4,12 @@ import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -144,6 +150,7 @@ fun PileDetailPane(
                     },
                     navigationIcon = nav,
                     actions = actions,
+                    expandedHeight = 56.dp,
                     scrollBehavior = scrollBehavior,
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Kc.detailBackground),
                 )
@@ -159,32 +166,46 @@ fun PileDetailPane(
             }
         },
     ) { padding ->
-        LazyVerticalGrid(
-            // Ландшафт: итог и масса — рядом, ввод размеров — на всю ширину под ними
-            columns = if (compactHeight) GridCells.Adaptive(minSize = 210.dp) else GridCells.Adaptive(minSize = 340.dp),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp,
-                top = padding.calculateTopPadding() + 4.dp,
-                bottom = maxOf(padding.calculateBottomPadding(), imeBottom) + if (compactHeight) 16.dp else 24.dp,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (compactHeight) {
-                item(key = "hero", span = { GridItemSpan(if (imeVisible) maxLineSpan else 1) }) {
-                    TotalCard(pile, compact = true, modifier = Modifier.animateItem())
-                }
-                if (!imeVisible) {
-                    item(key = "mass") {
-                        MassCard(pile, Modifier.animateItem().heightIn(min = 120.dp), compact = true) { store.setMass(pile.id, it) }
+        if (compactHeight) {
+            // Ландшафт телефона: две колонки, чтобы всё помещалось по высоте без прокрутки.
+            // Слева — итог и масса, справа — ввод нижнего ряда и верхний ряд.
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = 16.dp, end = 16.dp,
+                        top = padding.calculateTopPadding() + 4.dp,
+                        bottom = maxOf(padding.calculateBottomPadding(), imeBottom) + 16.dp,
+                    ),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TotalCard(pile, compact = true)
+                        AnimatedVisibility(!imeVisible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                            MassCard(pile, compact = true) { store.setMass(pile.id, it) }
+                        }
+                    }
+                    Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BottomRowCard(pile, store, compact = true)
+                        AnimatedVisibility(!imeVisible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                            TopRowCard(pile)
+                        }
                     }
                 }
-                item(key = "bottom", span = { GridItemSpan(maxLineSpan) }) { BottomRowCard(pile, store) }
-                if (!imeVisible) {
-                    item(key = "top", span = { GridItemSpan(maxLineSpan) }) { TopRowCard(pile, Modifier.animateItem()) }
-                }
-            } else {
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 340.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp,
+                    top = padding.calculateTopPadding() + 4.dp,
+                    bottom = maxOf(padding.calculateBottomPadding(), imeBottom) + 24.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 item(key = "hero", span = { GridItemSpan(maxLineSpan) }) { TotalCard(pile) }
                 item(key = "bottom") { BottomRowCard(pile, store) }
                 if (!imeVisible) {
@@ -239,7 +260,7 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
     val shown = if (abs(animated - total) < 0.001) fmt(total) else fmt(Math.round(animated).toLong())
 
     Card(
-        modifier = modifier.fillMaxWidth().then(if (compact) Modifier.heightIn(min = 120.dp) else Modifier),
+        modifier = modifier.fillMaxWidth(),
         shape = if (compact) MaterialTheme.shapes.large else MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
             // В светлой теме — насыщенная карточка основного цвета
@@ -324,18 +345,18 @@ private fun RowHeader(title: String, subtitle: String, tons: Double, badge: Stri
 }
 
 @Composable
-private fun BottomRowCard(pile: Pile, store: KuchaStore) {
+private fun BottomRowCard(pile: Pile, store: KuchaStore, compact: Boolean = false) {
     val focusManager = LocalFocusManager.current
     SectionCard(emphasized = true) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(if (compact) 14.dp else 16.dp)) {
             RowHeader(
                 title = "Нижний ряд",
                 subtitle = "${fmt(pile.lengthValue)} × ${fmt(pile.widthValue)} = ${fmt(pile.bottomCount)} конт.",
                 tons = pile.bottomTons,
                 badge = "1",
             )
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp)) {
                 NumField(
                     value = pile.length,
                     label = "Длина, шт",
@@ -402,7 +423,7 @@ private fun MassCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolean
     val haptics = rememberHaptics()
     SectionCard(modifier) {
         Column(
-            Modifier.padding(16.dp),
+            Modifier.padding(if (compact) 14.dp else 16.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Text("Масса контейнера", style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)

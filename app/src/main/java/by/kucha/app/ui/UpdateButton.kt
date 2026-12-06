@@ -5,6 +5,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,7 +42,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -117,6 +120,17 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
             bubble = null
         }
     }
+    // Пока идёт проверка, стрелка крутится непрерывно, затем мягко «доезжает» до целого оборота
+    LaunchedEffect(checking) {
+        if (checking) {
+            while (true) {
+                rotation.animateTo(rotation.value + 360f, tween(900, easing = LinearEasing))
+            }
+        } else {
+            val target = kotlin.math.ceil(rotation.value / 360f) * 360f
+            rotation.animateTo(target, spring(dampingRatio = 0.5f, stiffness = 180f))
+        }
+    }
     LaunchedEffect(justChecked) {
         if (justChecked) { delay(1500); justChecked = false }
     }
@@ -130,7 +144,7 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
         val started = System.currentTimeMillis()
         val r = Updater.check()
         val elapsed = System.currentTimeMillis() - started
-        if (elapsed < 900) delay(900 - elapsed)
+        if (elapsed < 1200) delay(1200 - elapsed)
         checking = false
         when (r) {
             is Updater.CheckResult.Available -> if (bubble == null) { haptics.confirm(); bubble = Bubble.Update(r) }
@@ -143,12 +157,11 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
         if (checking || bubble is Bubble.Progress) return
         haptics.tap()
         checking = true
-        scope.launch { rotation.animateTo(rotation.value + 360f, spring(dampingRatio = 0.5f, stiffness = 180f)) }
         scope.launch {
             val started = System.currentTimeMillis()
             val r = Updater.check()
             val elapsed = System.currentTimeMillis() - started
-            if (elapsed < 700) delay(700 - elapsed) // чтобы анимация успела «покрутиться»
+            if (elapsed < 1100) delay(1100 - elapsed) // чтобы «червяк» успел пробежать
             checking = false
             bubble = when (r) {
                 Updater.CheckResult.UpToDate -> { haptics.confirm(); Bubble.Toast("Вы используете актуальную версию", true) }
@@ -191,6 +204,22 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
         ) {
             // Заголовок и сообщение делят место слева от кнопки; сообщение может лечь поверх заголовка
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                // «Червяк» — волнистая бегущая линия, пока идёт проверка обновлений.
+                // Живёт в строке кнопки, поэтому ничего не сдвигает и не перекрывает.
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = checking,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = if (title != null) 96.dp else 8.dp, end = 14.dp),
+                    enter = expandHorizontally(spring(dampingRatio = 0.8f, stiffness = 300f), expandFrom = Alignment.End) + fadeIn(),
+                    exit = shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut(),
+                ) {
+                    LinearWavyProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                    )
+                }
                 if (title != null) {
                     Text(
                         title,
@@ -222,16 +251,11 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
                 modifier = Modifier.size(40.dp),
             ) {
                 AnimatedContent(
-                    targetState = when {
-                        checking -> 1
-                        justChecked -> 2
-                        else -> 0
-                    },
+                    targetState = if (justChecked && !checking) 2 else 0,
                     transitionSpec = { (scaleIn(spring(dampingRatio = 0.5f)) + fadeIn()) togetherWith (scaleOut() + fadeOut()) },
                     label = "updIcon",
                 ) { st ->
                     when (st) {
-                        1 -> LoadingIndicator(Modifier.size(28.dp))
                         2 -> Icon(Icons.Filled.Check, contentDescription = "Актуальная версия", modifier = Modifier.size(20.dp))
                         else -> Icon(
                             Icons.Filled.Refresh,
