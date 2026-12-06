@@ -126,8 +126,7 @@ fun PileListPane(
     fun deleteWithUndo(pile: Pile) {
         val removed = store.deletePile(pile.id) ?: return
         scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            val res = snackbar.showSnackbar("«${pile.name}» удалён", actionLabel = "Отменить", withDismissAction = true)
+            val res = snackbar.showUndo("«${pile.name}» удалён")
             if (res == SnackbarResult.ActionPerformed) {
                 haptics.confirm()
                 store.restorePile(removed.first, removed.second)
@@ -138,7 +137,7 @@ fun PileListPane(
     Scaffold(
         modifier = modifier,
         containerColor = Kc.listBackground,
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { UndoSnackbarHost(snackbar) },
         floatingActionButtonPosition = FabPosition.Center,
         // Портрет: две одинаковые «плавающие» кнопки. Ландшафт: закреплённая нижняя панель,
         // список заканчивается над ней — ничего не перекрывается.
@@ -268,8 +267,7 @@ fun PileListPane(
                     confirmClear = false
                     val old = store.clearAll()
                     scope.launch {
-                        snackbar.currentSnackbarData?.dismiss()
-                        val res = snackbar.showSnackbar("Все бурты удалены", actionLabel = "Отменить", withDismissAction = true)
+                        val res = snackbar.showUndo("Все бурты удалены")
                         if (res == SnackbarResult.ActionPerformed) {
                             haptics.confirm()
                             store.restoreAll(old)
