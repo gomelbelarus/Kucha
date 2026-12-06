@@ -20,4 +20,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStop() {
+        super.onStop()
+        // Обновить итог на плитке в шторке
+        by.kucha.app.tile.KuchaTileService.requestRefresh(this)
+    }
 }

@@ -240,6 +240,9 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
                 }
             }
 
+            // «Добавить плитку в шторку» (Android 13+, пока плитка не добавлена)
+            AddTileButton()
+
             FilledTonalIconButton(
                 onClick = {
                     when (val b = bubble) {
