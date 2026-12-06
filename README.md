@@ -78,10 +78,10 @@
 </div>
 
 <details open>
-<summary><b>Ландшафтный режим</b></summary>
+<summary><b>Ландшафтный вид</b></summary>
 <br/>
 <p align="center">
-  <img src="docs/images/screenshots/04-landscape.jpg" width="780px" alt="Ландшафтный режим: бурт слева, список справа"/>
+  <img src="docs/images/screenshots/04-landscape.jpg" width="780px" alt="Ландшафтный вид — удобство использования"/>
 </p>
 </details>
 
