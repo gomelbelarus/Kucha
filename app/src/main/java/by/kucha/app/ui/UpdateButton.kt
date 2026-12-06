@@ -325,7 +325,7 @@ private fun UpdateBubble(info: Updater.CheckResult.Available, onInstall: () -> U
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shadowElevation = 4.dp,
-        modifier = Modifier.widthIn(max = 300.dp),
+        modifier = Modifier.widthIn(max = 340.dp),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -334,6 +334,31 @@ private fun UpdateBubble(info: Updater.CheckResult.Available, onInstall: () -> U
                     Text("Версия ${info.version}${sizeMb(info.sizeBytes)}", style = MaterialTheme.typography.bodySmall)
                 }
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Закрыть") }
+            }
+            if (info.changes.isNotEmpty()) {
+                // Журнал изменений (из CHANGELOG.md → описание релиза)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.55f),
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(end = 8.dp, top = 2.dp, bottom = 6.dp).fillMaxWidth(),
+                ) {
+                    Column(
+                        Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text("Что нового", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary)
+                        info.changes.forEach { item ->
+                            Row {
+                                Text("•", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(8.dp))
+                                Text(item, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(4.dp))
             Button(onClick = onInstall, shapes = ButtonDefaults.shapes()) {

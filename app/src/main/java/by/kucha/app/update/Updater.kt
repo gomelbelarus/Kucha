@@ -25,7 +25,13 @@ object Updater {
     sealed interface CheckResult {
         data object UpToDate : CheckResult
         data object NotConfigured : CheckResult
-        data class Available(val version: String, val apkUrl: String, val sizeBytes: Long) : CheckResult
+        data class Available(
+            val version: String,
+            val apkUrl: String,
+            val sizeBytes: Long,
+            /** Пункты журнала изменений из описания релиза (CHANGELOG.md). */
+            val changes: List<String> = emptyList(),
+        ) : CheckResult
         data class Error(val message: String) : CheckResult
     }
 
@@ -57,13 +63,26 @@ object Updater {
                         apkUrl = a.optString("browser_download_url"); size = a.optLong("size"); break
                     }
                 }
-                if (apkUrl != null && isNewer(tag, BuildConfig.VERSION_NAME)) CheckResult.Available(tag, apkUrl, size)
+                if (apkUrl != null && isNewer(tag, BuildConfig.VERSION_NAME)) CheckResult.Available(tag, apkUrl, size, parseChanges(json.optString("body")))
                 else CheckResult.UpToDate
             } finally {
                 conn.disconnect()
             }
         }.getOrElse { CheckResult.Error("Нет соединения с интернетом") }
     }
+
+    /**
+     * Описание релиза (markdown) → список пунктов для показа в приложении.
+     * Заголовки пропускаем, маркеры списков и разметку убираем.
+     */
+    fun parseChanges(body: String): List<String> = body.lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("<!--") && !it.startsWith("**Full Changelog") }
+        .map { it.removePrefix("- ").removePrefix("* ").removePrefix("• ").replace("**", "").replace("`", "").trim() }
+        .filter { it.isNotEmpty() }
+        .map { line -> line.replaceFirstChar { it.uppercase() } }
+        .take(8)
+        .toList()
 
     /** 1.10 > 1.9, 1.2 > 1.1.5 и т.д. */
     fun isNewer(remote: String, local: String): Boolean {
