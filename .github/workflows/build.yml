@@ -43,12 +43,12 @@ jobs:
         run: ./gradlew assembleRelease -Pkucha.updateRepo=${{ github.repository }} --stacktrace
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk Kucha-${{ github.ref_name }}.apk
+        run: cp app/build/outputs/apk/release/app-release.apk Burt-${{ github.ref_name }}.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Kucha-apk
-          path: Kucha-*.apk
+          name: Burt-apk
+          path: Burt-*.apk
 
       - name: Release notes from CHANGELOG.md
         if: startsWith(github.ref, 'refs/tags/v')
@@ -65,5 +65,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: Kucha-*.apk
+          files: Burt-*.apk
           body_path: release-notes.md
+          name: Бурт ${{ github.ref_name }}
