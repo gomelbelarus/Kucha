@@ -166,9 +166,18 @@ fun PileListPane(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item(key = "header") {
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp)) {
-                    PyramidHeader(Modifier.align(Alignment.BottomCenter).padding(top = 40.dp))
-                    UpdateButton(Modifier.align(Alignment.TopEnd))
+                // Своя строка для кнопки обновлений: её сообщения раскрываются влево
+                // в этой строке и не перекрывают пирамиду
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().height(48.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        UpdateButton()
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    PyramidHeader(Modifier.align(Alignment.CenterHorizontally))
                 }
             }
             item(key = "summary") {

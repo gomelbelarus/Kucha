@@ -17,7 +17,7 @@ data class Pile(
     val name: String,
     val length: String = "",
     val width: String = "",
-    val mass: Double = 0.5,
+    val mass: Double = 1.0, // по умолчанию 1 т
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
 ) {

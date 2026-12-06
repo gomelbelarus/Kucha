@@ -16,7 +16,7 @@ class KuchaStore(private val prefs: SharedPreferences?) {
         load()
         if (prefs != null && piles.isEmpty() && !prefs.getBoolean("seeded", false)) {
             // Начальный пример: нижний ряд 22×7 (+ верхний 21×6) = 280 конт.
-            piles += Pile(name = "Бурт №1", length = "22", width = "7", mass = 0.5)
+            piles += Pile(name = "Бурт №1", length = "22", width = "7", mass = 1.0)
             prefs.edit().putBoolean("seeded", true).apply()
             save()
         }
@@ -31,7 +31,7 @@ class KuchaStore(private val prefs: SharedPreferences?) {
     }
 
     fun createPile(): Pile {
-        val pile = Pile(name = nextName(), mass = piles.firstOrNull()?.mass ?: 0.5)
+        val pile = Pile(name = nextName(), mass = 1.0)
         piles.add(0, pile)
         save()
         return pile
@@ -106,7 +106,7 @@ class KuchaStore(private val prefs: SharedPreferences?) {
                         name = o.getString("name"),
                         length = o.optString("l"),
                         width = o.optString("w"),
-                        mass = o.optDouble("m", 0.5),
+                        mass = o.optDouble("m", 1.0),
                         createdAt = o.optLong("createdAt"),
                         updatedAt = o.optLong("updatedAt"),
                     )
