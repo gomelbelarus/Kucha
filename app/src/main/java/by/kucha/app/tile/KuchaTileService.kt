@@ -43,7 +43,8 @@ class KuchaTileService : TileService() {
         tile.subtitle = "Всего ${fmt(total)} т"
         tile.contentDescription = "Бурт, всего ${fmt(total)} тонн"
         tile.icon = Icon.createWithResource(this, R.drawable.ic_tile)
-        tile.state = Tile.STATE_ACTIVE
+        // Подсвечиваем плитку только пока приложение открыто
+        tile.state = if (appVisible) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.updateTile()
     }
 
@@ -70,6 +71,10 @@ class KuchaTileService : TileService() {
 
     companion object {
         private const val PREFS = "kucha_tile"
+
+        /** Приложение сейчас на экране (меняет MainActivity в onStart/onStop). */
+        @Volatile
+        var appVisible: Boolean = false
         private const val KEY_ADDED = "added"
 
         fun isAdded(context: Context): Boolean =

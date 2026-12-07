@@ -92,6 +92,7 @@ import by.kucha.app.data.Pile
 import by.kucha.app.data.containersLabel
 import by.kucha.app.data.fmt
 import by.kucha.app.data.plural
+import by.kucha.app.ui.theme.ContrastLevel
 import by.kucha.app.ui.theme.Kc
 import kotlinx.coroutines.launch
 
@@ -478,9 +479,11 @@ private fun PileCard(
                 ),
             shape = shape,
             border = when {
-                dark -> null
-                selected -> BorderStroke(1.5.dp, scheme.primary)
-                else -> BorderStroke(1.dp, scheme.outlineVariant)
+                // Выбранный: акцентная рамка (в тёмной теме — только при повышенном контрасте)
+                selected && Kc.contrast == ContrastLevel.High -> BorderStroke(2.dp, scheme.primary)
+                selected && (!dark || Kc.contrast == ContrastLevel.Medium) -> BorderStroke(1.5.dp, scheme.primary)
+                selected -> null
+                else -> Kc.cardBorder
             },
             colors = CardDefaults.cardColors(
                 containerColor = when {

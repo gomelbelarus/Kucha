@@ -1,0 +1,948 @@
+package by.kucha.app.ui
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import by.kucha.app.ui.theme.Kc
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** Показываем знакомство с функциями один раз — при первом запуске. */
+object Onboarding {
+    private const val PREFS = "kucha_onboarding"
+    private const val KEY_DONE = "done_v1"
+
+    fun shouldShow(context: Context): Boolean =
+        !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DONE, false)
+
+    fun markDone(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_DONE, true).apply()
+    }
+}
+
+private class Slide(
+    val title: String,
+    val text: String,
+    val demo: @Composable (active: Boolean) -> Unit,
+)
+
+private val slides = listOf(
+    Slide(
+        "Расчёт за секунды",
+        "Введите длину и ширину нижнего ряда — верхний ряд и масса бурта посчитаются сами. Масса контейнера: 0,5 т или 1 т.",
+    ) { CalcDemo(it) },
+    Slide(
+        "Свайп — удалить",
+        "Смахните карточку бурта в сторону, чтобы удалить её. Передумали — нажмите «Отменить» в уведомлении внизу.",
+    ) { SwipeDemo(it) },
+    Slide(
+        "Долгое нажатие — переименовать",
+        "Нажмите и удерживайте карточку бурта, выберите «Переименовать?» и введите своё название.",
+    ) { RenameDemo(it) },
+    Slide(
+        "Поделиться расчётом",
+        "Кнопка «Поделиться» отправит размеры, количество контейнеров и массу бурта в мессенджер, почту или заметки.",
+    ) { ShareDemo(it) },
+)
+
+/** Знакомство с приложением: живые слайды с кнопкой «Далее». */
+@Composable
+fun OnboardingScreen(onDone: () -> Unit) {
+    val pager = rememberPagerState { slides.size }
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val last = pager.currentPage == slides.lastIndex
+
+    BackHandler(enabled = pager.currentPage > 0) {
+        scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
+    }
+
+    Surface(color = Kc.listBackground, modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            val landscape = maxWidth > maxHeight && maxHeight < 600.dp
+
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+                SlidePage(slides[page], page, landscape, active = pager.currentPage == page)
+            }
+
+            // «Пропустить»
+            TextButton(
+                onClick = { haptics.tap(); onDone() },
+                enabled = !last,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .graphicsLayer { alpha = if (last) 0f else 1f },
+            ) { Text("Пропустить") }
+
+            // Точки страниц и «Далее»
+            Row(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .fillMaxWidth(if (landscape) 0.5f else 1f)
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PagerDots(slides.size, pager.currentPage)
+                Spacer(Modifier.weight(1f))
+                Button(
+                    onClick = {
+                        if (last) { haptics.confirm(); onDone() }
+                        else { haptics.tap(); scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = PaddingValues(start = 28.dp, end = 22.dp),
+                    modifier = Modifier.height(56.dp).animateContentSize(),
+                ) {
+                    AnimatedContent(
+                        targetState = last,
+                        transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.8f)) },
+                        label = "next",
+                    ) { l ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (l) "Начать" else "Далее", style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                if (l) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PagerDots(count: Int, current: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(count) { i ->
+            val w by animateDpAsState(if (i == current) 28.dp else 10.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "dot")
+            Box(
+                Modifier
+                    .size(width = w, height = 10.dp)
+                    .clip(CircleShape)
+                    .background(if (i == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SlidePage(slide: Slide, index: Int, landscape: Boolean, active: Boolean) {
+    val text: @Composable (Modifier, TextAlign, Alignment.Horizontal) -> Unit = { m, align, h ->
+        Column(m, horizontalAlignment = h) {
+            Text(
+                "${index + 1} из ${slides.size}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(slide.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = align)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                slide.text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = align,
+            )
+        }
+    }
+    if (landscape) {
+        Row(
+            Modifier.fillMaxSize().padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+        ) {
+            DemoFrame(Modifier.weight(1f).fillMaxHeight(), active) { slide.demo(active) }
+            text(Modifier.weight(1f).padding(top = 40.dp, bottom = 80.dp), TextAlign.Start, Alignment.Start)
+        }
+    } else {
+        Column(
+            Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 56.dp, bottom = 96.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            DemoFrame(Modifier.weight(1f).fillMaxWidth().widthIn(max = 440.dp), active) { slide.demo(active) }
+            Spacer(Modifier.height(24.dp))
+            text(Modifier.fillMaxWidth().widthIn(max = 440.dp).padding(horizontal = 8.dp), TextAlign.Center, Alignment.CenterHorizontally)
+        }
+    }
+}
+
+/** Рамка «экрана» демонстрации с медленно вращающейся expressive-фигурой на фоне. */
+@Composable
+private fun DemoFrame(modifier: Modifier, active: Boolean, content: @Composable BoxScope.() -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val spin = loopMs(24_000, active) / 24_000f * 360f
+    Box(
+        modifier
+            .clip(RoundedCornerShape(36.dp))
+            .background(Kc.detailBackground)
+            .then(Kc.cardBorder?.let { Modifier.border(it, RoundedCornerShape(36.dp)) } ?: Modifier),
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 70.dp, y = (-70).dp)
+                .size(220.dp)
+                .graphicsLayer { rotationZ = spin }
+                .clip(MaterialShapes.Cookie12Sided.toShape())
+                .background(scheme.primaryContainer.copy(alpha = 0.35f))
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = (-50).dp, y = 50.dp)
+                .size(150.dp)
+                .graphicsLayer { rotationZ = -spin * 1.5f }
+                .clip(MaterialShapes.Flower.toShape())
+                .background(scheme.tertiaryContainer.copy(alpha = 0.3f))
+        )
+        content()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Таймлайн анимаций
+// ---------------------------------------------------------------------------------------------
+
+/** Время внутри бесконечного цикла длиной [duration] мс (0, если слайд не на экране). */
+@Composable
+private fun loopMs(duration: Int, active: Boolean): Float {
+    if (!active) return 0f
+    val tr = rememberInfiniteTransition(label = "loop")
+    val v by tr.animateFloat(
+        initialValue = 0f,
+        targetValue = duration.toFloat(),
+        animationSpec = infiniteRepeatable(tween(duration, easing = LinearEasing)),
+        label = "t",
+    )
+    return v
+}
+
+private fun seg(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f)
+private fun ease(x: Float) = FastOutSlowInEasing.transform(x)
+private fun easeOut(x: Float) = 1f - (1f - x) * (1f - x) * (1f - x)
+
+/** «Пружинка» с перелётом. */
+private fun back(x: Float): Float {
+    val c1 = 1.70158f
+    val c3 = c1 + 1f
+    val y = x - 1f
+    return 1f + c3 * y * y * y + c1 * y * y
+}
+
+private fun lerp(a: Float, b: Float, f: Float) = a + (b - a) * f
+private fun lerp(a: Offset, b: Offset, f: Float) = Offset(lerp(a.x, b.x, f), lerp(a.y, b.y, f))
+
+/** Нажатие пальца в момент [at]: 0 → 1 → 0. */
+private fun press(t: Float, at: Float): Float = when {
+    t < at - 120f || t > at + 220f -> 0f
+    t < at -> seg(t, at - 120f, at)
+    else -> 1f - seg(t, at, at + 220f)
+}
+
+/** Расходящееся кольцо после нажатия в момент [at]. */
+private fun ripple(t: Float, at: Float, dur: Float = 450f): Float =
+    if (t < at || t > at + dur) 0f else seg(t, at, at + dur)
+
+/** Положение элементов внутри демо (для пальца). */
+private class DemoTargets {
+    var root by mutableStateOf(Offset.Zero)
+    val centers = mutableStateMapOf<String, Offset>()
+    operator fun get(key: String): Offset = centers[key]?.minus(root) ?: Offset.Zero
+}
+
+@Composable
+private fun rememberTargets() = remember { DemoTargets() }
+
+private fun Modifier.demoRoot(t: DemoTargets) = onGloballyPositioned { t.root = it.positionInRoot() }
+
+private fun Modifier.target(t: DemoTargets, key: String) = onGloballyPositioned { c ->
+    t.centers[key] = c.positionInRoot() + Offset(c.size.width / 2f, c.size.height / 2f)
+}
+
+/** «Палец» — полупрозрачный круг касания с кольцом. */
+@Composable
+private fun Finger(pos: Offset, alpha: Float, pressed: Float = 0f, ring: Float = 0f, hold: Float = 0f) {
+    if (alpha <= 0.01f) return
+    val scheme = MaterialTheme.colorScheme
+    val half = with(LocalDensity.current) { 26.dp.toPx() }
+    Box(
+        Modifier
+            .offset { IntOffset((pos.x - half).roundToInt(), (pos.y - half).roundToInt()) }
+            .size(52.dp)
+            .graphicsLayer { this.alpha = alpha },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (ring > 0f) {
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .graphicsLayer {
+                        val s = 0.7f + ring * 0.9f
+                        scaleX = s; scaleY = s
+                        this.alpha = 1f - ring
+                    }
+                    .border(3.dp, scheme.primary, CircleShape)
+            )
+        }
+        if (hold > 0f) {
+            CircularProgressIndicator(
+                progress = { hold },
+                modifier = Modifier.size(50.dp),
+                color = scheme.primary,
+                trackColor = Color.Transparent,
+                strokeWidth = 4.dp,
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+            )
+        }
+        Box(
+            Modifier
+                .size(36.dp)
+                .graphicsLayer { val s = 1f - 0.2f * pressed; scaleX = s; scaleY = s }
+                .shadow(6.dp, CircleShape)
+                .background(scheme.inverseSurface.copy(alpha = 0.55f), CircleShape)
+                .border(2.dp, scheme.inverseOnSurface.copy(alpha = 0.85f), CircleShape)
+        )
+    }
+}
+
+/** Карточка бурта как в списке. */
+@Composable
+private fun DemoCard(
+    name: String,
+    sub: String,
+    tons: String,
+    badge: String,
+    shapeIndex: Int,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shapes = listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny)
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = Kc.card,
+        border = Kc.cardBorder,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).clip(shapes[shapeIndex % shapes.size].toShape()).background(scheme.primaryContainer))
+                AnimatedContent(badge, label = "badge") {
+                    Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = scheme.onPrimaryContainer)
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                AnimatedContent(name, label = "name") {
+                    Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(tons, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = scheme.primary)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 1. Расчёт
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun CalcDemo(active: Boolean) {
+    val t = loopMs(5600, active)
+    val tg = rememberTargets()
+    val scheme = MaterialTheme.colorScheme
+
+    val lengthText = when { t < 750f -> ""; t < 900f -> "2"; else -> "22" }
+    val widthText = if (t < 1650f) "" else "7"
+    val lengthFocus = t in 600f..1400f
+    val widthFocus = t in 1400f..1900f
+    val cursorOn = (t / 350f).toInt() % 2 == 0
+
+    val c = 280f * ease(seg(t, 1900f, 2700f))
+    val half = t in 3200f..4300f
+    val m = 1f - 0.5f * ease(seg(t, 3250f, 3700f)) + 0.5f * ease(seg(t, 4350f, 4800f))
+    val tons = (c * m).roundToInt()
+    val pop = if (t < 1900f) 0f else back(seg(t, 1900f, 2300f))
+
+    Box(Modifier.fillMaxSize().demoRoot(tg)) {
+        Column(
+            Modifier.fillMaxSize().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        ) {
+            // Итог
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = scheme.primaryContainer,
+                contentColor = scheme.onPrimaryContainer,
+                modifier = Modifier.fillMaxWidth().graphicsLayer {
+                    val s = 0.96f + 0.04f * pop
+                    scaleX = s; scaleY = s
+                },
+            ) {
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                    Text("Всего в бурте", style = MaterialTheme.typography.bodyMedium)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("$tons", fontSize = 44.sp, fontWeight = FontWeight.SemiBold, lineHeight = 48.sp)
+                        Text(" т", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 4.dp))
+                    }
+                    Text("${c.roundToInt()} контейнеров", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            // Нижний ряд
+            Surface(shape = RoundedCornerShape(24.dp), color = Kc.card, border = Kc.cardBorder, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("Нижний ряд", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        DemoField("Длина, шт", lengthText, lengthFocus && cursorOn, lengthFocus, Modifier.weight(1f).target(tg, "len"))
+                        DemoField("Ширина, шт", widthText, widthFocus && cursorOn, widthFocus, Modifier.weight(1f).target(tg, "wid"))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (widthText.isEmpty()) "Верхний ряд посчитается сам" else "Верхний ряд: 21 × 6 = 126 конт. · авто",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+            // Масса контейнера
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Масса", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 4.dp))
+                DemoChip("0,5 т", half, Modifier.target(tg, "m05"))
+                DemoChip("1 т", !half, Modifier.target(tg, "m1"))
+            }
+        }
+
+        val pos = when {
+            t < 1100f -> tg["len"]
+            t < 1400f -> lerp(tg["len"], tg["wid"], ease(seg(t, 1100f, 1400f)))
+            t < 2800f -> tg["wid"]
+            t < 3100f -> lerp(tg["wid"], tg["m05"], ease(seg(t, 2800f, 3100f)))
+            t < 3900f -> tg["m05"]
+            else -> lerp(tg["m05"], tg["m1"], ease(seg(t, 3900f, 4200f)))
+        }
+        val alpha = seg(t, 300f, 500f) * (1f - seg(t, 4700f, 5000f)) *
+            (if (t in 1800f..2700f) 1f - seg(t, 1800f, 1950f) + seg(t, 2550f, 2700f) else 1f)
+        Finger(
+            pos, alpha,
+            pressed = press(t, 600f) + press(t, 1500f) + press(t, 3200f) + press(t, 4300f),
+            ring = ripple(t, 600f) + ripple(t, 1500f) + ripple(t, 3200f) + ripple(t, 4300f),
+        )
+    }
+}
+
+@Composable
+private fun DemoField(label: String, value: String, cursor: Boolean, focused: Boolean, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier
+            .height(52.dp)
+            .border(if (focused) 2.dp else 1.dp, if (focused) scheme.primary else scheme.outline, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Column {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = if (focused) scheme.primary else scheme.onSurfaceVariant)
+            Text(value + if (cursor) "|" else "", style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun DemoChip(text: String, selected: Boolean, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = CircleShape,
+        color = if (selected) scheme.primary else scheme.surfaceContainerHighest,
+        contentColor = if (selected) scheme.onPrimary else scheme.onSurface,
+        modifier = modifier.animateContentSize(),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (selected) {
+                Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(text, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 2. Свайп для удаления
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun SwipeDemo(active: Boolean) {
+    val t = loopMs(5200, active)
+    val tg = rememberTargets()
+    val scheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+
+    BoxWithConstraints(Modifier.fillMaxSize().demoRoot(tg)) {
+        val cardW = with(density) { (maxWidth - 36.dp).toPx() }
+        val rowStep = with(density) { 82.dp.toPx() }
+        val swipe = ease(seg(t, 700f, 1450f))
+        val restore = back(seg(t, 3150f, 3750f))
+        val dx = when {
+            t < 3150f -> -cardW * 1.15f * swipe
+            else -> -cardW * 1.15f * (1f - restore)
+        }
+        val collapse = ease(seg(t, 1450f, 1850f)) * (1f - ease(seg(t, 3050f, 3450f)))
+        val armed = abs(dx) > cardW * 0.35f
+        val snack = back(seg(t, 1800f, 2200f)) * (1f - ease(seg(t, 3050f, 3350f)))
+        val countdown = 1f - seg(t, 2200f, 5200f)
+
+        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Бурты", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
+            // Карточка, которую смахиваем, и «подложка» удаления
+            Box(Modifier.fillMaxWidth().target(tg, "card")) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .graphicsLayer { alpha = if (dx < -4f) (1f - collapse) else 0f }
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(if (armed) scheme.errorContainer else scheme.surfaceContainerHighest)
+                        .padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = null,
+                        tint = if (armed) scheme.onErrorContainer else scheme.onSurfaceVariant,
+                        modifier = Modifier.graphicsLayer { val s = if (armed) 1.25f else 0.9f; scaleX = s; scaleY = s },
+                    )
+                }
+                DemoCard(
+                    "Бурт №1", "22 × 7 · 280 конт. · 1 т", "280 т", "1", 0,
+                    Modifier.graphicsLayer { translationX = dx },
+                )
+            }
+            DemoCard("Бурт №2", "14 × 6 · 149 конт. · 1 т", "149 т", "2", 1, Modifier.graphicsLayer { translationY = -rowStep * collapse })
+            DemoCard("Бурт №3", "10 × 5 · 86 конт. · 0,5 т", "43 т", "3", 2, Modifier.graphicsLayer { translationY = -rowStep * collapse })
+        }
+
+        // Уведомление с отменой
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = scheme.inverseSurface,
+            contentColor = scheme.inverseOnSurface,
+            shadowElevation = 6.dp,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(14.dp)
+                .fillMaxWidth()
+                .graphicsLayer {
+                    translationY = (1f - snack) * 160f
+                    alpha = snack.coerceIn(0f, 1f)
+                },
+        ) {
+            Row(Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(32.dp).clip(MaterialShapes.Cookie6Sided.toShape()).background(scheme.errorContainer),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Delete, contentDescription = null, tint = scheme.onErrorContainer, modifier = Modifier.size(16.dp)) }
+                Spacer(Modifier.width(10.dp))
+                Text("«Бурт №1» удалён", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(
+                    "Отменить",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.inversePrimary,
+                    modifier = Modifier.target(tg, "undo").padding(horizontal = 10.dp, vertical = 8.dp),
+                )
+                CircularProgressIndicator(
+                    progress = { countdown },
+                    modifier = Modifier.size(24.dp),
+                    color = scheme.inversePrimary,
+                    trackColor = scheme.inverseOnSurface.copy(alpha = 0.16f),
+                    strokeWidth = 3.dp,
+                    gapSize = 0.dp,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+        }
+
+        val start = tg["card"] + Offset(cardW * 0.25f, 0f)
+        val pos = when {
+            t < 2400f -> start + Offset(dx * 0.9f, 0f)
+            else -> lerp(start + Offset(-cardW * 0.6f, 0f), tg["undo"], ease(seg(t, 2400f, 2900f)))
+        }
+        val alpha = seg(t, 200f, 450f) * (1f - seg(t, 1350f, 1600f)) + seg(t, 2400f, 2650f) * (1f - seg(t, 3300f, 3600f))
+        val pressed = (if (t in 380f..1450f) seg(t, 380f, 550f) else 0f) + press(t, 3000f)
+        Finger(pos, alpha, pressed = pressed.coerceIn(0f, 1f), ring = ripple(t, 3000f))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 3. Долгое нажатие — переименовать
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun RenameDemo(active: Boolean) {
+    val t = loopMs(7000, active)
+    val tg = rememberTargets()
+    val scheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+
+    val hold = seg(t, 450f, 1300f).let { if (t > 1450f) 0f else it }
+    val menuOpen = back(seg(t, 1300f, 1650f)) * (1f - seg(t, 2200f, 2380f))
+    val cardScale = 1f - 0.04f * (seg(t, 1100f, 1300f) * (1f - seg(t, 2200f, 2400f)))
+    val dialog = back(seg(t, 2300f, 2700f)) * (1f - ease(seg(t, 4800f, 5050f)))
+    val typed = "Ангар 2"
+    val chars = (seg(t, 3200f, 4200f) * typed.length).toInt()
+    val fieldText = when {
+        t < 3200f -> "Бурт №1"
+        else -> typed.take(chars)
+    }
+    val selectedAll = t in 2700f..3200f
+    val renamed = t > 4900f
+    val cursorOn = (t / 350f).toInt() % 2 == 0
+
+    Box(Modifier.fillMaxSize().demoRoot(tg)) {
+        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Бурты", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
+            Box {
+                DemoCard(
+                    if (renamed) typed else "Бурт №1",
+                    "22 × 7 · 280 конт. · 1 т", "280 т",
+                    if (renamed) "А" else "1", 0,
+                    Modifier.target(tg, "card").graphicsLayer { scaleX = cardScale; scaleY = cardScale },
+                )
+            }
+            DemoCard("Бурт №2", "14 × 6 · 149 конт. · 1 т", "149 т", "2", 1, Modifier.graphicsLayer { alpha = 1f - menuOpen.coerceIn(0f, 1f) * 0.4f })
+        }
+
+        // Контекстное меню — поверх списка, под карточкой (не сдвигает остальные карточки)
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = scheme.surfaceContainer,
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .offset { IntOffset(with(density) { 90.dp.roundToPx() }, (tg["card"].y + with(density) { 22.dp.toPx() }).roundToInt()) }
+                .width(210.dp)
+                .graphicsLayer {
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    val s = 0.6f + 0.4f * menuOpen
+                    scaleX = s; scaleY = s
+                    alpha = menuOpen.coerceIn(0f, 1f)
+                },
+        ) {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                MenuRow(Icons.Filled.Edit, "Переименовать?", Modifier.target(tg, "rename"), bold = true, iconTilt = (1f - menuOpen.coerceIn(0f, 1f)) * -40f)
+                MenuRow(Icons.Filled.Delete, "Удалить", Modifier)
+            }
+        }
+
+        // Затемнение и диалог
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = dialog.coerceIn(0f, 1f) }
+                .background(Color.Black.copy(alpha = 0.32f))
+        )
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = scheme.surfaceContainerHigh,
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 22.dp)
+                .widthIn(max = 340.dp)
+                .fillMaxWidth()
+                .graphicsLayer {
+                    val s = 0.85f + 0.15f * dialog
+                    scaleX = s; scaleY = s
+                    alpha = dialog.coerceIn(0f, 1f)
+                },
+        ) {
+            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Filled.Edit, contentDescription = null, tint = scheme.secondary)
+                Spacer(Modifier.height(10.dp))
+                Text("Название бурта", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(14.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .border(2.dp, scheme.primary, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        fieldText + if (!selectedAll && cursorOn) "|" else "",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = if (selectedAll) Modifier.background(scheme.primary.copy(alpha = 0.3f)) else Modifier,
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Text("Отмена", style = MaterialTheme.typography.labelLarge, color = scheme.primary, modifier = Modifier.padding(10.dp))
+                    Text(
+                        "Сохранить",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.target(tg, "save").padding(10.dp),
+                    )
+                }
+            }
+        }
+
+        val pos = when {
+            t < 1600f -> tg["card"]
+            t < 2400f -> lerp(tg["card"], tg["rename"], ease(seg(t, 1600f, 2000f)))
+            t < 4300f -> tg["save"]
+            else -> tg["save"]
+        }
+        val alpha = seg(t, 200f, 450f) * (1f - seg(t, 2300f, 2500f)) + seg(t, 4250f, 4500f) * (1f - seg(t, 5000f, 5300f))
+        val pressed = (if (t in 450f..1500f) 1f - seg(t, 1350f, 1500f) else 0f) + press(t, 2100f) + press(t, 4700f)
+        Finger(pos, alpha, pressed = pressed.coerceIn(0f, 1f), ring = ripple(t, 2100f) + ripple(t, 4700f), hold = hold)
+    }
+}
+
+@Composable
+private fun MenuRow(icon: ImageVector, text: String, modifier: Modifier, bold: Boolean = false, iconTilt: Float = 0f) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = iconTilt })
+        Spacer(Modifier.width(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = if (bold) FontWeight.Medium else FontWeight.Normal)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 4. Поделиться
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun ShareDemo(active: Boolean) {
+    val t = loopMs(6400, active)
+    val tg = rememberTargets()
+    val scheme = MaterialTheme.colorScheme
+
+    val sheet = easeOut(seg(t, 800f, 1250f)) * (1f - ease(seg(t, 2100f, 2450f)))
+    val sent = back(seg(t, 2400f, 2850f)) * (1f - seg(t, 5600f, 5950f))
+    val shareTap = press(t, 700f)
+
+    BoxWithConstraints(Modifier.fillMaxSize().demoRoot(tg)) {
+        val sheetH = with(LocalDensity.current) { maxHeight.toPx() }
+        Column(Modifier.fillMaxSize().padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Бурт №1", style = MaterialTheme.typography.titleLarge)
+                    Text("Бурт в 2 яруса", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+                Icon(Icons.Filled.Edit, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.padding(8.dp).size(22.dp))
+                Box(
+                    Modifier
+                        .target(tg, "share")
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(scheme.primary.copy(alpha = 0.25f * shareTap + 0.12f * sheet)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.Share, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(22.dp))
+                }
+                Icon(Icons.Filled.Delete, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.padding(8.dp).size(22.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            Surface(shape = RoundedCornerShape(28.dp), color = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                    Text("Всего в бурте", style = MaterialTheme.typography.bodyMedium)
+                    Text("280 т", fontSize = 40.sp, fontWeight = FontWeight.SemiBold, lineHeight = 44.sp)
+                    Text("280 контейнеров", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+
+        // Системное окно «Поделиться»
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = sheet }
+                .background(Color.Black.copy(alpha = 0.3f))
+        )
+        Surface(
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = scheme.surfaceContainerHigh,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .graphicsLayer { translationY = (1f - sheet) * sheetH },
+        ) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(width = 32.dp, height = 4.dp).clip(CircleShape).background(scheme.outline))
+                Spacer(Modifier.height(10.dp))
+                Text("Бурт №1", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Surface(shape = RoundedCornerShape(14.dp), color = scheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "Нижний ряд: 22 × 7 = 154 конт.\nВерхний ряд: 21 × 6 = 126 конт.\nВсего: 280 конт. = 280 т",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    ShareApp(Icons.AutoMirrored.Filled.Send, "Мессенджер", scheme.primary, scheme.onPrimary, Modifier.target(tg, "app"), pressed = press(t, 2000f))
+                    ShareApp(Icons.Filled.Email, "Почта", scheme.tertiary, scheme.onTertiary)
+                    ShareApp(Icons.Filled.Edit, "Заметки", scheme.secondary, scheme.onSecondary)
+                    ShareApp(Icons.Filled.Person, "Контакт", scheme.error, scheme.onError)
+                }
+            }
+        }
+
+        // Отправленное сообщение
+        Surface(
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 24.dp, bottomEnd = 6.dp),
+            color = scheme.primary,
+            contentColor = scheme.onPrimary,
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 28.dp)
+                .widthIn(max = 320.dp)
+                .graphicsLayer {
+                    transformOrigin = TransformOrigin(0.9f, 1f)
+                    val s = 0.5f + 0.5f * sent
+                    scaleX = s; scaleY = s
+                    alpha = sent.coerceIn(0f, 1f)
+                },
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text("Бурт №1", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    "Нижний ряд: 22 × 7 = 154 конт.\nВерхний ряд: 21 × 6 = 126 конт.\nМасса контейнера: 1 т\nВсего: 280 конт. = 280 т",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(Modifier.align(Alignment.End).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Отправлено", style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Filled.Done, contentDescription = null, modifier = Modifier.size(14.dp))
+                }
+            }
+        }
+
+        val startPos = tg["share"] + Offset(0f, 220f)
+        val pos = when {
+            t < 600f -> lerp(startPos, tg["share"], ease(seg(t, 150f, 600f)))
+            t < 1500f -> tg["share"]
+            else -> lerp(tg["share"], tg["app"], ease(seg(t, 1500f, 1900f)))
+        }
+        val alpha = seg(t, 100f, 350f) * (1f - seg(t, 2200f, 2450f))
+        Finger(pos, alpha, pressed = press(t, 700f) + press(t, 2000f), ring = ripple(t, 700f) + ripple(t, 2000f))
+    }
+}
+
+@Composable
+private fun ShareApp(icon: ImageVector, label: String, bg: Color, fg: Color, modifier: Modifier = Modifier, pressed: Float = 0f) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier
+                .size(48.dp)
+                .graphicsLayer { val s = 1f - 0.12f * pressed; scaleX = s; scaleY = s }
+                .clip(CircleShape)
+                .background(bg),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp)) }
+        Spacer(Modifier.height(4.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}

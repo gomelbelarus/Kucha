@@ -9,13 +9,17 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 /**
- * Цвета поверхностей с усиленным контрастом для светлой темы.
- * В тёмной теме всё остаётся как было, в светлой — серый фон, белые карточки с тонкой
- * рамкой и насыщенные «главные» карточки и кнопки.
+ * Цвета поверхностей с учётом темы и уровня контраста.
+ *  - Светлая тема: серый фон, белые карточки с тонкой рамкой, насыщенные «главные» карточки.
+ *  - Средний контраст: рамки появляются и в тёмной теме.
+ *  - Высокий контраст: рамки толще и темнее (outline вместо outlineVariant).
  */
 object Kc {
     val light: Boolean
         @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+
+    val contrast: ContrastLevel
+        @Composable @ReadOnlyComposable get() = LocalContrastLevel.current
 
     /** Фон экрана со списком (и всего окна). */
     val listBackground: Color
@@ -32,8 +36,11 @@ object Kc {
         @Composable @ReadOnlyComposable get() =
             if (light) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerHigh
 
-    /** Тонкая рамка карточки — только в светлой теме. */
+    /** Рамка карточки: в светлой теме всегда, в тёмной — при повышенном контрасте. */
     val cardBorder: BorderStroke?
-        @Composable @ReadOnlyComposable get() =
-            if (light) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
+        @Composable @ReadOnlyComposable get() = when (contrast) {
+            ContrastLevel.High -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+            ContrastLevel.Medium -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ContrastLevel.Standard -> if (light) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
+        }
 }
