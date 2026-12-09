@@ -50,6 +50,14 @@ jobs:
           name: Burt-apk
           path: Burt-*.apk
 
+      # Архив исходного кода релиза — для восстановления проекта (ключи подписи в него не попадают)
+      - name: Source code archive
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          git archive --format=zip --prefix="Burt-${GITHUB_REF_NAME}-source/" \
+            -o "Burt-${GITHUB_REF_NAME}-source.zip" "${GITHUB_REF_NAME}"
+          unzip -l "Burt-${GITHUB_REF_NAME}-source.zip" | tail -1
+
       - name: Release notes from CHANGELOG.md
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
@@ -65,6 +73,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: Burt-*.apk
+          files: |
+            Burt-*.apk
+            Burt-*-source.zip
           body_path: release-notes.md
           name: Бурт ${{ github.ref_name }}

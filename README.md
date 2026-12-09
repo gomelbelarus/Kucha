@@ -239,6 +239,15 @@ Kucha/
 
 Для подписи в CI нужны секреты репозитория `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` и `KEY_ALIAS`.
 
+### 🗄 Исходный код каждого релиза
+
+К каждому релизу автоматически прикладывается архив **`Burt-vX.Y-source.zip`** — полный исходный код
+этой версии (ключи подписи в архив не входят). Восстановление:
+
+1. Скачайте архив нужной версии на странице [Releases](https://github.com/gomelbelarus/Kucha/releases)
+2. Распакуйте и откройте папку в Android Studio (или соберите `./gradlew assembleRelease`)
+3. Для подписи положите свой ключ в `keystore/` и укажите его через переменные `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`
+
 ---
 
 ## 📝 Журнал изменений
