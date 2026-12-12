@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import by.kucha.app.ui.KuchaApp
 import by.kucha.app.ui.Onboarding
 import by.kucha.app.ui.OnboardingScreen
+import by.kucha.app.ui.UpdateSheetHost
 import by.kucha.app.ui.theme.KuchaTheme
 
 class MainActivity : ComponentActivity() {
@@ -36,7 +37,11 @@ class MainActivity : ComponentActivity() {
                     label = "onboarding",
                 ) { show ->
                     if (show) OnboardingScreen(onDone = { Onboarding.markDone(this@MainActivity); onboarding = false })
-                    else KuchaApp(store)
+                    else {
+                        KuchaApp(store)
+                        // Окно обновления (нижняя шторка) — поверх всего приложения
+                        UpdateSheetHost()
+                    }
                 }
             }
         }

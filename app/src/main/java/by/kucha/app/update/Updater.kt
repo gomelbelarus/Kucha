@@ -78,10 +78,9 @@ object Updater {
     fun parseChanges(body: String): List<String> = body.lineSequence()
         .map { it.trim() }
         .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("<!--") && !it.startsWith("**Full Changelog") }
-        .map { it.removePrefix("- ").removePrefix("* ").removePrefix("• ").replace("**", "").replace("`", "").trim() }
+        .map { it.removePrefix("\\- ").removePrefix("- ").removePrefix("* ").removePrefix("• ").replace("**", "").replace("`", "").trim() }
         .filter { it.isNotEmpty() }
-        .map { line -> line.replaceFirstChar { it.uppercase() } }
-        .take(8)
+        .take(20)
         .toList()
 
     /** 1.10 > 1.9, 1.2 > 1.1.5 и т.д. */
