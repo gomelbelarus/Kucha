@@ -1406,7 +1406,7 @@ private fun TileDemo(active: Boolean) {
             Box(
                 Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(scheme.primaryContainer),
                 contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(R.drawable.ic_launcher_monochrome), null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(64.dp)) }
+            ) { Icon(painterResource(R.drawable.ic_burt_monochrome), null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(64.dp)) }
             Spacer(Modifier.height(8.dp))
             Text("Бурт", style = MaterialTheme.typography.labelLarge)
         }
@@ -1525,7 +1525,7 @@ private fun UpdateDemo(active: Boolean) {
                 when (phase) {
                     0 -> {
                         Surface(shape = RoundedCornerShape(16.dp), color = scheme.surfaceContainerHighest) {
-                            Icon(painterResource(R.drawable.ic_launcher_monochrome), null, tint = scheme.onSurface, modifier = Modifier.size(44.dp))
+                            Icon(painterResource(R.drawable.ic_burt_monochrome), null, tint = scheme.onSurface, modifier = Modifier.size(44.dp))
                         }
                         Text(
                             androidx.compose.ui.text.buildAnnotatedString {

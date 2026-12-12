@@ -153,7 +153,7 @@ private fun UpdateSheet(
                         ) {
                             Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
                                 Icon(
-                                    painterResource(R.drawable.ic_launcher_monochrome),
+                                    painterResource(R.drawable.ic_burt_monochrome),
                                     contentDescription = "Значок приложения «Бурт»",
                                     modifier = Modifier.size(56.dp),
                                     tint = MaterialTheme.colorScheme.onSurface,
