@@ -85,6 +85,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -194,7 +195,7 @@ fun PileListPane(
                     .glassBackdropSource(glass)
                     .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
             ) {
-                UpdateHeader(title = "Бурт", modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
+                UpdateHeader(title = "Бурт", piles = piles, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
                 SummaryCard(piles, Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp), compact = true)
                 LazyColumn(
                     state = listState,
@@ -227,7 +228,7 @@ fun PileListPane(
                     // Кнопка обновлений в своей строке: подсказки встроены в разметку
                     // и не перекрывают пирамиду
                     Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp)) {
-                        UpdateHeader()
+                        UpdateHeader(piles = piles)
                         Spacer(Modifier.height(4.dp))
                         PyramidHeader(Modifier.align(Alignment.CenterHorizontally))
                     }
@@ -551,12 +552,14 @@ private fun EmptyList(modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().padding(top = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Буртов пока нет", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(4.dp))
+        // Как в GomelBus: заголовок заглавными, подсказка — строчными
+        Text("БУРТОВ ПОКА НЕТ", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
         Text(
-            "Нажмите «Новый бурт», чтобы начать расчёт",
+            "нажмите «новый бурт», чтобы начать расчёт",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
     }
 }

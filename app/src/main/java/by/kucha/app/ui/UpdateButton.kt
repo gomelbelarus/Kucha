@@ -64,7 +64,7 @@ import kotlinx.coroutines.delay
  * @param title необязательный заголовок слева (в ландшафте — название приложения).
  */
 @Composable
-fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
+fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null, piles: List<by.kucha.app.data.Pile> = emptyList()) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val preview = LocalInspectionMode.current
@@ -117,6 +117,9 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
 
             // «Добавить плитку в шторку» (Android 13+, пока плитка не добавлена)
             AddTileButton()
+
+            // «Поделиться» — картинка PNG со всеми буртами (слева от настроек)
+            ShareAllButton(piles, Modifier.padding(end = 8.dp))
 
             // Настройки: тема, погодные эффекты, проверка обновлений
             SettingsButton()

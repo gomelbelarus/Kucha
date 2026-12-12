@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -101,6 +102,34 @@ fun SettingsButton(modifier: Modifier = Modifier) {
         )
     }
     if (open) SettingsSheet(onDismiss = { open = false })
+}
+
+/**
+ * «Поделиться» (слева от настроек): картинка PNG 1080 × 2340 со всеми буртами — название,
+ * размеры и количество; вверху слева мелко — название и версия приложения.
+ * Пока буртов нет, кнопка неактивна.
+ */
+@Composable
+fun ShareAllButton(piles: List<by.kucha.app.data.Pile>, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
+    val scheme = MaterialTheme.colorScheme
+    var busy by remember { mutableStateOf(false) }
+    FilledTonalIconButton(
+        onClick = {
+            haptics.tap()
+            busy = true
+            scope.launch {
+                try { shareAllPilesImage(context, piles, scheme) } finally { busy = false }
+            }
+        },
+        enabled = piles.isNotEmpty() && !busy,
+        shapes = IconButtonDefaults.shapes(),
+        modifier = modifier.size(40.dp),
+    ) {
+        Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = "Поделиться всеми буртами", modifier = Modifier.size(20.dp))
+    }
 }
 
 private enum class SettingsPage { MAIN, THEME, WEATHER }

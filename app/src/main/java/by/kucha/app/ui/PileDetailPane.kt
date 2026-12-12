@@ -125,18 +125,9 @@ fun PileDetailPane(
                     }
                 }
             }
-            val shareScope = rememberCoroutineScope()
-            val shareScheme = MaterialTheme.colorScheme
             val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
                 IconButton(onClick = { haptics.tap(); showRename = true }) {
                     Icon(Icons.Filled.Edit, contentDescription = "Переименовать")
-                }
-                IconButton(onClick = {
-                    haptics.tap()
-                    // Картинка PNG 1080 × 2340 с расчётом, в цветах текущей темы
-                    shareScope.launch { sharePileImage(context, pile, shareScheme) }
-                }) {
-                    Icon(Icons.Filled.Share, contentDescription = "Поделиться")
                 }
                 IconButton(onClick = { haptics.tap(); showDelete = true }) {
                     Icon(Icons.Filled.Delete, contentDescription = "Удалить бурт")

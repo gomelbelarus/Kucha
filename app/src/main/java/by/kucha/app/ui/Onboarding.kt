@@ -139,7 +139,7 @@ private val slides = listOf(
     ) { RenameDemo(it) },
     Slide(
         "Поделиться расчётом",
-        "Кнопка «Поделиться» отправит картинку PNG (1080 × 2340) с расчётом бурта — размеры, контейнеры и массу — в мессенджер, почту или заметки.",
+        "Кнопка «Поделиться» рядом с настройками отправит картинку PNG (1080 × 2340) со всеми буртами — названия, размеры и массу — в мессенджер, почту или заметки.",
     ) { ShareDemo(it) },
     Slide(
         "Плитка в шторке",
@@ -851,37 +851,39 @@ private fun ShareDemo(active: Boolean) {
 
     BoxWithConstraints(Modifier.fillMaxSize().demoRoot(tg)) {
         val sheetH = with(LocalDensity.current) { maxHeight.toPx() }
-        Column(Modifier.fillMaxSize().padding(18.dp)) {
+        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Шапка списка: «Поделиться» слева от настроек
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Бурт №1", style = MaterialTheme.typography.titleLarge)
-                    Text("Бурт в 2 яруса", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                }
-                Icon(Icons.Filled.Edit, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.padding(8.dp).size(22.dp))
+                Text("Бурт", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
                 Box(
                     Modifier
                         .target(tg, "share")
                         .size(40.dp)
                         .clip(CircleShape)
+                        .background(scheme.secondaryContainer)
                         .background(scheme.primary.copy(alpha = 0.25f * shareTap + 0.12f * sheet)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.Share, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Filled.Share, contentDescription = null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
                 }
-                Icon(Icons.Filled.Delete, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.padding(8.dp).size(22.dp))
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(40.dp).clip(CircleShape).background(scheme.secondaryContainer), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Settings, contentDescription = null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
+                }
             }
-            Spacer(Modifier.height(12.dp))
             Surface(
-                shape = RoundedCornerShape(percent = 50), color = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer,
-                border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onPrimaryContainer.copy(alpha = 0.45f)),
+                shape = RoundedCornerShape(percent = 50), color = scheme.tertiaryContainer, contentColor = scheme.onTertiaryContainer,
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onTertiaryContainer.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(horizontal = 34.dp, vertical = 16.dp)) {
-                    Text("Всего в бурте", style = MaterialTheme.typography.bodyMedium)
-                    Text("280 т", fontSize = 40.sp, fontWeight = FontWeight.SemiBold, lineHeight = 44.sp)
-                    Text("280 контейнеров", style = MaterialTheme.typography.bodyMedium)
+                    Text("Всего в 2 буртах", style = MaterialTheme.typography.bodyMedium)
+                    Text("429 т", fontSize = 40.sp, fontWeight = FontWeight.SemiBold, lineHeight = 44.sp)
+                    Text("429 контейнеров", style = MaterialTheme.typography.bodyMedium)
                 }
             }
+            DemoCard("Бурт №1", "22 × 7 · 280 конт. · 1 т", "280 т", "1", 0)
+            DemoCard("Бурт №2", "14 × 6 · 149 конт. · 1 т", "149 т", "2", 1)
         }
 
         // Системное окно «Поделиться»
@@ -902,14 +904,14 @@ private fun ShareDemo(active: Boolean) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(width = 32.dp, height = 4.dp).clip(CircleShape).background(scheme.outline))
                 Spacer(Modifier.height(10.dp))
-                Text("Бурт №1", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("Бурты", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Surface(shape = RoundedCornerShape(14.dp), color = scheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         MiniShareImage(Modifier.width(34.dp))
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text("Бурт_1.png", style = MaterialTheme.typography.labelLarge)
+                            Text("Бурты.png", style = MaterialTheme.typography.labelLarge)
                             Text("Картинка PNG · 1080 × 2340", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         }
                     }
@@ -1418,7 +1420,7 @@ private fun DemoChoice(title: String, sub: String, selected: Boolean, modifier: 
 }
 
 
-/** Миниатюра картинки «Поделиться» (1080 × 2340): заголовок, пирамида, пилюля итога, пилюли строк. */
+/** Миниатюра картинки «Поделиться» (1080 × 2340): версия, заголовок, пилюля итога, пилюли буртов. */
 @Composable
 private fun MiniShareImage(modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
@@ -1426,21 +1428,25 @@ private fun MiniShareImage(modifier: Modifier = Modifier) {
     androidx.compose.foundation.Canvas(modifier.aspectRatio(1080f / 2340f).clip(RoundedCornerShape(6.dp))) {
         val w = size.width
         val u = w / 1080f
+        fun rr(color: Color, x: Float, y: Float, rw: Float, rh: Float, r: Float, stroke: Boolean = false) = drawRoundRect(
+            color, Offset(x * u, y * u), androidx.compose.ui.geometry.Size(rw * u, rh * u), androidx.compose.ui.geometry.CornerRadius(r * u),
+            style = if (stroke) androidx.compose.ui.graphics.drawscope.Stroke(3 * u) else androidx.compose.ui.graphics.drawscope.Fill,
+        )
         drawRect(if (dark) scheme.surfaceContainer else scheme.surfaceContainerHigh)
-        drawRoundRect(scheme.onSurface.copy(alpha = 0.8f), Offset(72 * u, 250 * u), androidx.compose.ui.geometry.Size(520 * u, 70 * u), androidx.compose.ui.geometry.CornerRadius(20 * u))
-        drawRoundRect(scheme.onSurfaceVariant.copy(alpha = 0.5f), Offset(72 * u, 350 * u), androidx.compose.ui.geometry.Size(700 * u, 34 * u), androidx.compose.ui.geometry.CornerRadius(17 * u))
-        for (i in 0 until 8) drawCircle(scheme.onSurface, 30 * u, Offset(w / 2 - 86 * u * 3.5f + i * 86 * u, 600 * u))
-        for (i in 0 until 7) drawCircle(scheme.onSurface, 28 * u, Offset(w / 2 - 86 * u * 3f + i * 86 * u, 533 * u))
-        val heroColor = if (dark) scheme.primaryContainer else scheme.primary
-        drawRoundRect(heroColor, Offset(60 * u, 720 * u), androidx.compose.ui.geometry.Size(960 * u, 460 * u), androidx.compose.ui.geometry.CornerRadius(230 * u))
-        val heroFg = if (dark) scheme.onPrimaryContainer else scheme.onPrimary
-        drawRoundRect(heroFg, Offset(210 * u, 900 * u), androidx.compose.ui.geometry.Size(380 * u, 150 * u), androidx.compose.ui.geometry.CornerRadius(30 * u))
-        repeat(3) { i ->
-            val top = (1250 + i * 236) * u
-            drawRoundRect(if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest, Offset(60 * u, top), androidx.compose.ui.geometry.Size(960 * u, 200 * u), androidx.compose.ui.geometry.CornerRadius(100 * u))
-            drawRoundRect(scheme.outlineVariant, Offset(60 * u, top), androidx.compose.ui.geometry.Size(960 * u, 200 * u), androidx.compose.ui.geometry.CornerRadius(100 * u), style = androidx.compose.ui.graphics.drawscope.Stroke(3 * u))
-            drawCircle(scheme.secondaryContainer, 52 * u, Offset(170 * u, top + 100 * u))
-            drawRoundRect(scheme.primary, Offset(780 * u, top + 70 * u), androidx.compose.ui.geometry.Size(150 * u, 60 * u), androidx.compose.ui.geometry.CornerRadius(30 * u))
+        rr(scheme.onSurfaceVariant.copy(alpha = 0.6f), 72f, 105f, 200f, 28f, 14f)
+        rr(scheme.onSurface.copy(alpha = 0.85f), 72f, 190f, 330f, 76f, 22f)
+        rr(scheme.onSurfaceVariant.copy(alpha = 0.5f), 72f, 300f, 640f, 34f, 17f)
+        val heroColor = if (dark) scheme.tertiaryContainer else scheme.tertiary
+        val heroFg = if (dark) scheme.onTertiaryContainer else scheme.onTertiary
+        rr(heroColor, 60f, 400f, 960f, 400f, 200f)
+        rr(heroFg, 200f, 560f, 360f, 140f, 30f)
+        repeat(4) { i ->
+            val top = 860f + i * 236f
+            rr(if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest, 60f, top, 960f, 200f, 100f)
+            rr(scheme.outlineVariant, 60f, top, 960f, 200f, 100f, stroke = true)
+            drawCircle(scheme.primaryContainer, 52 * u, Offset(170 * u, (top + 100) * u))
+            rr(scheme.onSurface.copy(alpha = 0.6f), 266f, top + 60f, 300f, 36f, 18f)
+            rr(scheme.primary, 780f, top + 70f, 150f, 60f, 30f)
         }
     }
 }
