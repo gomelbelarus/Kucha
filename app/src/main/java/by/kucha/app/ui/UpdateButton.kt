@@ -55,8 +55,8 @@ import by.kucha.app.update.UpdateState
 import kotlinx.coroutines.delay
 
 /**
- * Строка с кнопкой «Проверить обновления».
- *  - пока идёт проверка — бежит волнистый «червяк», стрелка крутится;
+ * Строка заголовка: «червяк» проверки обновлений, кнопка «Добавить плитку» и кнопка «Настройки».
+ *  - пока идёт проверка — бежит волнистый «червяк»;
  *  - результат ручной проверки — короткая надпись «ЭТА ВЕРСИЯ АКТУАЛЬНА» / «НЕВОЗМОЖНО ПРОВЕРИТЬ»
  *    (плавно появляется и исчезает, как в GomelBus);
  *  - доступное обновление открывает нижнюю шторку [UpdateSheetHost].
@@ -70,31 +70,19 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
     val preview = LocalInspectionMode.current
     val state by UpdateController.state.collectAsState()
     val checking = state is UpdateState.Checking
-    val rotation = remember { Animatable(0f) }
-    var justChecked by remember { mutableStateOf(false) }
 
     // Проверка при запуске (один раз за процесс)
     LaunchedEffect(Unit) { if (!preview) UpdateController.autoCheck(context) }
 
-    // Пока идёт проверка, стрелка крутится непрерывно, затем мягко «доезжает» до целого оборота
-    LaunchedEffect(checking) {
-        if (checking) {
-            while (true) rotation.animateTo(rotation.value + 360f, tween(900, easing = LinearEasing))
-        } else {
-            val target = kotlin.math.ceil(rotation.value / 360f) * 360f
-            rotation.animateTo(target, spring(dampingRatio = 0.5f, stiffness = 180f))
-        }
-    }
     // Отклик на результат
     LaunchedEffect(state) {
         when (state) {
-            UpdateState.UpToDate -> { haptics.confirm(); justChecked = true; delay(2600); UpdateController.clearNotice() }
+            UpdateState.UpToDate -> { haptics.confirm(); delay(2600); UpdateController.clearNotice() }
             UpdateState.CheckError -> { haptics.reject(); delay(2600); UpdateController.clearNotice() }
             is UpdateState.Available -> haptics.confirm()
             else -> Unit
         }
     }
-    LaunchedEffect(justChecked) { if (justChecked) { delay(1500); justChecked = false } }
 
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -130,27 +118,8 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
             // «Добавить плитку в шторку» (Android 13+, пока плитка не добавлена)
             AddTileButton()
 
-            FilledTonalIconButton(
-                onClick = {
-                    haptics.tap()
-                    UpdateController.check(context, manual = true)
-                },
-                shapes = IconButtonDefaults.shapes(),
-                modifier = Modifier.size(40.dp),
-            ) {
-                AnimatedContent(
-                    targetState = justChecked && !checking,
-                    transitionSpec = { (scaleIn(spring(dampingRatio = 0.5f)) + fadeIn()) togetherWith (scaleOut() + fadeOut()) },
-                    label = "updIcon",
-                ) { ok ->
-                    if (ok) Icon(Icons.Filled.Check, contentDescription = "Актуальная версия", modifier = Modifier.size(20.dp))
-                    else Icon(
-                        Icons.Filled.Refresh,
-                        contentDescription = "Проверить обновления",
-                        modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation.value },
-                    )
-                }
-            }
+            // Настройки: тема, погодные эффекты, проверка обновлений
+            SettingsButton()
         }
     }
 }

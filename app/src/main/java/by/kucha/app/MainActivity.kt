@@ -20,6 +20,19 @@ import by.kucha.app.ui.Onboarding
 import by.kucha.app.ui.OnboardingScreen
 import by.kucha.app.ui.UpdateSheetHost
 import by.kucha.app.ui.theme.KuchaTheme
+import by.kucha.app.ui.theme.LocalAppDark
+import by.kucha.app.weather.WeatherEffectsLayer
+import by.kucha.app.weather.WeatherRuntime
+import android.graphics.Color
+import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Modifier
+
+// Полупрозрачные подложки навигации, как у enableEdgeToEdge() по умолчанию
+private val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
 class MainActivity : ComponentActivity() {
     private val store by lazy { KuchaStore(applicationContext) }
@@ -29,6 +42,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             KuchaTheme {
+                // Строка состояния и навигации — под выбранную тему (а не только под системную)
+                val dark = LocalAppDark.current
+                DisposableEffect(dark) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                        navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
+                    )
+                    onDispose {}
+                }
+                // Погода обновляется, пока приложение на экране
+                WeatherRuntime()
                 // При первом запуске — живые слайды о функциях, затем основной экран
                 var onboarding by rememberSaveable { mutableStateOf(Onboarding.shouldShow(this)) }
                 AnimatedContent(
@@ -37,8 +61,10 @@ class MainActivity : ComponentActivity() {
                     label = "onboarding",
                 ) { show ->
                     if (show) OnboardingScreen(onDone = { Onboarding.markDone(this@MainActivity); onboarding = false })
-                    else {
+                    else Box(Modifier.fillMaxSize()) {
                         KuchaApp(store)
+                        // Погодные эффекты — декоративный слой поверх, касания проходят насквозь
+                        WeatherEffectsLayer(Modifier.fillMaxSize())
                         // Окно обновления (нижняя шторка) — поверх всего приложения
                         UpdateSheetHost()
                     }

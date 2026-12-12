@@ -88,6 +88,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.text.withStyle
 import by.kucha.app.R
 import androidx.compose.ui.res.painterResource
@@ -100,7 +103,7 @@ import kotlin.math.roundToInt
 /** Показываем знакомство с функциями один раз — при первом запуске. */
 object Onboarding {
     private const val PREFS = "kucha_onboarding"
-    private const val KEY_DONE = "done_v2" // v2: обзор обновлён в 2.14 — покажем один раз и после обновления
+    private const val KEY_DONE = "done_v3" // v3: обзор обновлён в 2.15 (настройки) — покажем один раз и после обновления
 
     fun shouldShow(context: Context): Boolean =
         !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DONE, false)
@@ -141,6 +144,10 @@ private val slides = listOf(
         "Плитка в шторке",
         "Добавьте плитку «Бурт» в шторку — она покажет общий итог и откроет приложение одним нажатием. Пока приложение открыто, плитка подсвечена.",
     ) { TileDemo(it) },
+    Slide(
+        "Настройки",
+        "Кнопка с шестерёнкой открывает шторку настроек: тема приложения (системная, светлая, тёмная, AMOLED) и погодные эффекты — снег, дождь, солнце по погоде в Гомеле. Там же — проверка обновлений.",
+    ) { SettingsDemo(it) },
     Slide(
         "Обновления",
         "Приложение само проверяет новые версии. В окне обновления — что изменилось, загрузка со скоростью и временем, установка одной кнопкой.",
@@ -1214,12 +1221,12 @@ private fun UpdateDemo(active: Boolean) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("УСТАНОВЛЕНО", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                                    Text("2.14", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+                                    Text("2.15", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
                                 }
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("НОВОЕ", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
-                                    Text("2.15", style = MaterialTheme.typography.titleMedium)
+                                    Text("2.16", style = MaterialTheme.typography.titleMedium)
                                 }
                             }
                         }
@@ -1234,7 +1241,7 @@ private fun UpdateDemo(active: Boolean) {
                     }
                     1 -> {
                         Text("ЗАГРУЗКА ОБНОВЛЕНИЯ…", style = MaterialTheme.typography.titleLarge)
-                        Text("Бурт 2.15", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        Text("Бурт 2.16", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                         Surface(shape = RoundedCornerShape(22.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(verticalAlignment = Alignment.Bottom) {
@@ -1252,7 +1259,7 @@ private fun UpdateDemo(active: Boolean) {
                     }
                     else -> {
                         Text("ОБНОВЛЕНИЕ ЗАГРУЖЕНО", style = MaterialTheme.typography.titleLarge)
-                        Text("Бурт 2.15", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        Text("Бурт 2.16", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                         Surface(
                             shape = CircleShape, color = scheme.primary, contentColor = scheme.onPrimary,
                             modifier = Modifier.fillMaxWidth().height(48.dp).target(tg, "install"),
@@ -1264,5 +1271,125 @@ private fun UpdateDemo(active: Boolean) {
         val pos = if (t < 5000f) tg["update"] else tg["install"]
         val alpha = seg(t, 2600f, 2850f) * (1f - seg(t, 3600f, 3800f)) + seg(t, 6900f, 7150f) * (1f - seg(t, 7900f, 8100f))
         Finger(pos, alpha, pressed = press(t, 3400f) + press(t, 7600f), ring = ripple(t, 3400f) + ripple(t, 7600f))
+    }
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// 8. Настройки: тема и погодные эффекты
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun SettingsDemo(active: Boolean) {
+    val t = loopMs(9400, active)
+    val tg = rememberTargets()
+    val scheme = MaterialTheme.colorScheme
+
+    val sheet = easeOut(seg(t, 1000f, 1500f)) * (1f - ease(seg(t, 5400f, 5900f)))
+    val weatherPage = t >= 2650f && t < 5900f
+    val enabled = t >= 3700f
+    val snowing = t in 3700f..8200f
+    val gear = back(seg(t, 900f, 1400f)) * 180f
+
+    BoxWithConstraints(Modifier.fillMaxSize().demoRoot(tg)) {
+        val h = with(LocalDensity.current) { maxHeight.toPx() }
+        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Бурт", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
+                Surface(shape = CircleShape, color = scheme.secondaryContainer, modifier = Modifier.size(40.dp).target(tg, "gear")) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Settings, null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = gear })
+                    }
+                }
+            }
+            DemoCard("Бурт №1", "22 × 7 · 280 конт. · 1 т", "280 т", "1", 0)
+            DemoCard("Бурт №2", "14 × 6 · 149 конт. · 1 т", "149 т", "2", 1)
+            DemoCard("Бурт №3", "10 × 5 · 86 конт. · 0,5 т", "43 т", "3", 2)
+        }
+        // Настоящий слой погодных эффектов приложения — здесь «снег»
+        by.kucha.app.weather.WeatherEffectsLayer(
+            Modifier.fillMaxSize(),
+            forced = if (snowing) by.kucha.app.weather.WeatherKind.SNOW else by.kucha.app.weather.WeatherKind.UNKNOWN,
+        )
+
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = sheet.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = 0.32f)))
+        Surface(
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = scheme.surfaceContainerLow,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .graphicsLayer { translationY = (1f - sheet) * h },
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).clip(CircleShape).background(scheme.outline))
+                AnimatedContent(weatherPage, label = "page") { wp ->
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (!wp) {
+                            Text("НАСТРОЙКИ", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 10.dp))
+                            Surface(shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
+                                    DemoSettingsRow("Тема приложения", "Системная")
+                                    HorizontalDivider(color = scheme.outlineVariant)
+                                    DemoSettingsRow("Погодные эффекты", if (enabled) "Включено · Снег · -3°" else "Выключено", Modifier.target(tg, "weatherRow"))
+                                    HorizontalDivider(color = scheme.outlineVariant)
+                                    DemoSettingsRow("Проверить обновления", "Версия 2.15")
+                                }
+                            }
+                        } else {
+                            Text("ПОГОДНЫЕ ЭФФЕКТЫ", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 10.dp))
+                            DemoChoice("Включены", "Живая атмосфера по погоде в городе.", enabled, Modifier.target(tg, "on"))
+                            DemoChoice("Выключены", "Спокойный интерфейс без погодных эффектов.", !enabled)
+                        }
+                    }
+                }
+            }
+        }
+
+        val pos = when {
+            t < 1600f -> tg["gear"]
+            t < 2700f -> lerp(tg["gear"], tg["weatherRow"], ease(seg(t, 1700f, 2250f)))
+            else -> lerp(tg["weatherRow"], tg["on"], ease(seg(t, 2900f, 3400f)))
+        }
+        val alpha = seg(t, 200f, 450f) * (1f - seg(t, 4100f, 4400f))
+        Finger(
+            pos, alpha,
+            pressed = press(t, 900f) + press(t, 2500f) + press(t, 3650f),
+            ring = ripple(t, 900f) + ripple(t, 2500f) + ripple(t, 3650f),
+        )
+    }
+}
+
+@Composable
+private fun DemoSettingsRow(title: String, sub: String, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            AnimatedContent(sub, label = "sub") { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DemoChoice(title: String, sub: String, selected: Boolean, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val border by androidx.compose.animation.animateColorAsState(if (selected) scheme.primary else scheme.onSurface.copy(alpha = 0.18f), label = "b")
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = scheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(if (selected) 3.dp else 1.dp, border),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.size(22.dp).background(if (selected) scheme.primary else scheme.onSurface.copy(alpha = 0.08f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { if (selected) Icon(Icons.Filled.Check, null, tint = scheme.onPrimary, modifier = Modifier.size(14.dp)) }
+            }
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        }
     }
 }

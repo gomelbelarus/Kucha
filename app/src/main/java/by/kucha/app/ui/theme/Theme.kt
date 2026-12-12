@@ -9,7 +9,15 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.graphics.lerp
+import by.kucha.app.weather.WeatherKind
+import by.kucha.app.weather.WeatherRepository
+import by.kucha.app.weather.weatherTint
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -47,13 +55,17 @@ private fun rememberSystemContrast34(): Float {
     return contrast
 }
 
+/** Выбранная в настройках тема уже применена: true — тёмная. Нужна, например, для цвета строки состояния. */
+val LocalAppDark = staticCompositionLocalOf { false }
+
 /**
  * Material 3 Expressive + динамические цвета (Material You).
  *  - Схема строится системой из обоев / выбранной темы телефона (Android 12+).
  *  - На Android 14+ системная палитра уже учитывает уровень контраста (стандартный, средний,
  *    высокий) — мы пересобираем схему при его изменении, а дополнительно усиливаем рамки
  *    и разделение карточек (см. [Kc]).
- *  - Светлая/тёмная тема переключается автоматически вслед за системой.
+ *  - Тема — из настроек: системная, светлая, тёмная или AMOLED.
+ *  - Погодные эффекты слегка подкрашивают фон в тон погоде (кроме AMOLED).
  */
 @Composable
 fun KuchaTheme(
@@ -61,7 +73,8 @@ fun KuchaTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val mode by AppearanceStore.get(context).mode.collectAsState()
+    val dark = mode.isDark(isSystemInDarkTheme())
     val contrast = rememberSystemContrast()
     val level = when {
         contrast >= 0.75f -> ContrastLevel.High
@@ -70,10 +83,26 @@ fun KuchaTheme(
     }
     // Ключи: тема, контраст и конфигурация (смена обоев/палитры приходит как изменение конфигурации)
     val config = LocalConfiguration.current
-    val scheme = colorScheme ?: remember(dark, contrast, config) {
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val base = colorScheme ?: remember(dark, mode, contrast, config) {
+        val dynamic = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        if (mode == AppThemeMode.AMOLED) amoledColors(dynamic) else dynamic
     }
-    CompositionLocalProvider(LocalContrastLevel provides level) {
+
+    // Лёгкий оттенок погоды на фоне
+    val weather by WeatherRepository.get(context).state.collectAsState()
+    val kind = weather.effectiveKind
+    val tintAmount = if (kind == WeatherKind.UNKNOWN || mode == AppThemeMode.AMOLED || colorScheme != null) 0f else 0.045f
+    val tone by animateColorAsState(weatherTint(kind, weather.daylight, dark), tween(1800), label = "weatherTone")
+    val amount by animateFloatAsState(tintAmount, tween(1800), label = "weatherAmount")
+    val scheme = if (amount <= 0.0005f) base else base.copy(
+        background = lerp(base.background, tone, amount),
+        surface = lerp(base.surface, tone, amount),
+        surfaceContainerLow = lerp(base.surfaceContainerLow, tone, amount),
+        surfaceContainer = lerp(base.surfaceContainer, tone, amount),
+        surfaceContainerHigh = lerp(base.surfaceContainerHigh, tone, amount),
+    )
+
+    CompositionLocalProvider(LocalContrastLevel provides level, LocalAppDark provides dark) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
             motionScheme = MotionScheme.expressive(),
