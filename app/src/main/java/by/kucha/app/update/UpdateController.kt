@@ -62,17 +62,24 @@ object UpdateController {
     private var downloadJob: Job? = null
     @Volatile private var connection: HttpURLConnection? = null
     @Volatile private var generation = 0
-    private var autoChecked = false
+    private var lastAutoCheck = 0L
     private val lock = Any()
 
     val installedVersion: String get() = BuildConfig.VERSION_NAME
 
     private fun prefs(context: Context) = context.getSharedPreferences("kucha_update", Context.MODE_PRIVATE)
 
-    /** Автопроверка при запуске — один раз за жизнь процесса. */
+    /**
+     * Автопроверка при каждом запуске (каждом выходе приложения на экран).
+     * Не чаще раза в 20 с — чтобы поворот экрана не запускал проверку заново —
+     * и не тогда, когда окно обновления уже открыто.
+     */
     fun autoCheck(context: Context) {
-        if (autoChecked) return
-        autoChecked = true
+        val now = SystemClock.elapsedRealtime()
+        if (lastAutoCheck != 0L && now - lastAutoCheck < 20_000L) return
+        val s = _state.value
+        if (s is UpdateState.Available || s is UpdateState.DownloadError) return
+        lastAutoCheck = now
         check(context.applicationContext, manual = false, startDelayMs = 700)
     }
 

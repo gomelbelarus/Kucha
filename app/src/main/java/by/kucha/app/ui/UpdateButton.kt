@@ -55,7 +55,7 @@ import by.kucha.app.update.UpdateState
 import kotlinx.coroutines.delay
 
 /**
- * Строка заголовка: «червяк» проверки обновлений, кнопка «Добавить плитку» и кнопка «Настройки».
+ * Строка заголовка: время суток и погода слева, «червяк» проверки обновлений, кнопки «Добавить плитку» и «Настройки».
  *  - пока идёт проверка — бежит волнистый «червяк»;
  *  - результат ручной проверки — короткая надпись «ЭТА ВЕРСИЯ АКТУАЛЬНА» / «НЕВОЗМОЖНО ПРОВЕРИТЬ»
  *    (плавно появляется и исчезает, как в GomelBus);
@@ -71,9 +71,6 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
     val state by UpdateController.state.collectAsState()
     val checking = state is UpdateState.Checking
 
-    // Проверка при запуске (один раз за процесс)
-    LaunchedEffect(Unit) { if (!preview) UpdateController.autoCheck(context) }
-
     // Отклик на результат
     LaunchedEffect(state) {
         when (state) {
@@ -86,13 +83,26 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
 
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (title != null) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.padding(start = 8.dp, end = 12.dp),
+                )
+            }
+            // Время суток, температура и осадки — слева
+            if (!preview) DayWeather(Modifier.padding(start = if (title != null) 0.dp else 8.dp))
+
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 // «Червяк» — волнистая бегущая линия, пока идёт проверка обновлений
                 androidx.compose.animation.AnimatedVisibility(
                     visible = checking,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = if (title != null) 96.dp else 8.dp, end = 14.dp),
+                        .padding(start = 14.dp, end = 14.dp),
                     enter = expandHorizontally(spring(dampingRatio = 0.8f, stiffness = 300f), expandFrom = Alignment.End) + fadeIn(),
                     exit = shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut(),
                 ) {
@@ -102,17 +112,7 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null) {
                         trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
                     )
                 }
-                if (title != null) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-                UpdateCheckNotice(state, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+                UpdateCheckNotice(state, Modifier.align(Alignment.CenterEnd).padding(start = 8.dp, end = 12.dp))
             }
 
             // «Добавить плитку в шторку» (Android 13+, пока плитка не добавлена)

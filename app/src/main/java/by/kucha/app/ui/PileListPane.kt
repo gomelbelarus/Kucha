@@ -301,18 +301,20 @@ private fun SummaryCard(piles: List<Pile>, modifier: Modifier = Modifier, compac
         0 -> "Всего"
         else -> "Всего в ${piles.size} ${plural(piles.size.toLong(), "бурте", "буртах", "буртах")}"
     }
+    // В светлой теме — насыщенная «таблетка» для контраста
+    val container = if (Kc.light) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.tertiaryContainer
+    val content = if (Kc.light) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onTertiaryContainer
+    // Таблетка (полностью скруглённые края) с контурной обводкой
+    val pill = RoundedCornerShape(percent = 50)
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = if (compact) MaterialTheme.shapes.large else MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(
-            // В светлой теме — насыщенная карточка для контраста
-            containerColor = if (Kc.light) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = if (Kc.light) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onTertiaryContainer,
-        ),
+        shape = pill,
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        border = BorderStroke(1.5.dp, content.copy(alpha = if (Kc.light) 0.55f else 0.45f)),
     ) {
         if (compact) {
             Row(
-                Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                Modifier.padding(horizontal = 30.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -323,7 +325,7 @@ private fun SummaryCard(piles: List<Pile>, modifier: Modifier = Modifier, compac
                 Text("$shown т", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         } else {
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
+            Column(Modifier.padding(horizontal = 40.dp, vertical = 20.dp)) {
                 Text(title, style = MaterialTheme.typography.labelLarge)
                 Text("$shown т", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
                 Text(containersLabel(containers), style = MaterialTheme.typography.bodyMedium)

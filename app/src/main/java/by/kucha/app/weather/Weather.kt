@@ -64,6 +64,8 @@ data class WeatherSnapshot(
     val temperature: Int?,
     val daylight: Boolean,
     val fetchedAt: Long,
+    /** Осадки за последние 15 минут, мм. */
+    val precipitation: Double = 0.0,
 )
 
 data class WeatherState(
@@ -77,6 +79,9 @@ data class WeatherState(
     val effectiveKind: WeatherKind
         get() = if (!enabled || stale) WeatherKind.UNKNOWN else snapshot?.kind ?: WeatherKind.UNKNOWN
     val daylight: Boolean get() = snapshot?.daylight ?: false
+
+    /** Актуальная погода для шапки (независимо от того, включены ли эффекты). */
+    val current: WeatherSnapshot? get() = snapshot?.takeIf { !stale }
 
     /** Подпись в настройках: «Включено · Пасмурно · -1°». */
     val subtitle: String
@@ -144,6 +149,7 @@ class WeatherRepository private constructor(context: Context) {
             kind, description,
             prefs.getInt("temperature", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
             prefs.getBoolean("daylight", false), fetchedAt,
+            prefs.getFloat("precipitation", 0f).toDouble(),
         )
     }.getOrNull()
 
@@ -167,7 +173,6 @@ class WeatherRepository private constructor(context: Context) {
     suspend fun refresh(force: Boolean = false) = mutex.withLock {
         expire()
         val before = mutable.value
-        if (!before.enabled) return@withLock
         val now = System.currentTimeMillis()
         val age = before.snapshot?.let { now - it.fetchedAt } ?: Long.MAX_VALUE
         if (!force && age in 0 until WeatherPolicy.REFRESH_MS) return@withLock
@@ -182,6 +187,7 @@ class WeatherRepository private constructor(context: Context) {
                 .putInt("temperature", result.temperature ?: Int.MIN_VALUE)
                 .putBoolean("daylight", result.daylight)
                 .putLong("fetched_at", result.fetchedAt)
+                .putFloat("precipitation", result.precipitation.toFloat())
                 .apply()
             mutable.update { it.copy(snapshot = result, failed = false, stale = false) }
         } catch (c: CancellationException) {
@@ -209,7 +215,8 @@ class WeatherRepository private constructor(context: Context) {
             val temperature = current.optDouble("temperature_2m", Double.NaN)
                 .takeIf { !it.isNaN() }?.roundToInt()
             val daylight = current.optInt("is_day", 0) == 1
-            return WeatherSnapshot(kind, description, temperature, daylight, System.currentTimeMillis())
+            val precipitation = current.optDouble("precipitation", 0.0).takeIf { !it.isNaN() } ?: 0.0
+            return WeatherSnapshot(kind, description, temperature, daylight, System.currentTimeMillis(), precipitation)
         } finally {
             conn.disconnect()
         }
@@ -218,7 +225,7 @@ class WeatherRepository private constructor(context: Context) {
     companion object {
         /** Гомель: текущая температура, код погоды, день/ночь. */
         const val SOURCE_URL = "https://api.open-meteo.com/v1/forecast?latitude=52.4345&longitude=30.9754" +
-            "&current=temperature_2m,weather_code,is_day&timezone=Europe%2FMinsk"
+            "&current=temperature_2m,weather_code,is_day,precipitation&timezone=Europe%2FMinsk"
 
         @Volatile private var instance: WeatherRepository? = null
         fun get(context: Context): WeatherRepository = instance ?: synchronized(this) {
@@ -226,6 +233,21 @@ class WeatherRepository private constructor(context: Context) {
         }
     }
 }
+
+/** Подпись осадков: «без осадков», «снег 0,3 мм» … */
+fun WeatherSnapshot.precipitationLabel(): String {
+    val name = when (kind) {
+        WeatherKind.RAIN -> "дождь"
+        WeatherKind.SNOW -> "снег"
+        WeatherKind.SLEET -> "мокрый снег"
+        WeatherKind.STORM -> "гроза"
+        else -> return "без осадков"
+    }
+    return if (precipitation >= 0.05) name + " " + String.format(java.util.Locale.forLanguageTag("ru"), "%.1f", precipitation) + " мм" else name
+}
+
+/** Температура: «+3°», «0°», «-1°». */
+fun WeatherSnapshot.temperatureLabel(): String? = temperature?.let { if (it > 0) "+$it°" else "$it°" }
 
 // -------------------------------------------------------------------------------------------------
 // Оттенок и анимации
@@ -240,14 +262,15 @@ fun weatherTint(kind: WeatherKind, daylight: Boolean, dark: Boolean): Color = wh
     else -> Color.Transparent
 }
 
-/** Обновление погоды только пока приложение на экране; фонового опроса нет. */
+/**
+ * Обновление погоды только пока приложение на экране; фонового опроса нет.
+ * Погода нужна и шапке (температура, осадки), поэтому загружается и при выключенных эффектах.
+ */
 @Composable
 fun WeatherRuntime() {
     val repository = WeatherRepository.get(LocalContext.current)
     val owner = LocalLifecycleOwner.current
-    val state by repository.state.collectAsState()
-    LaunchedEffect(owner, state.enabled) {
-        if (!state.enabled) return@LaunchedEffect
+    LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
                 repository.expire()

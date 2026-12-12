@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import by.kucha.app.ui.KuchaApp
+import by.kucha.app.update.UpdateController
 import by.kucha.app.ui.Onboarding
 import by.kucha.app.ui.OnboardingScreen
 import by.kucha.app.ui.UpdateSheetHost
@@ -75,6 +76,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Проверка новой версии при каждом запуске / возврате в приложение
+        UpdateController.autoCheck(this)
         // Плитка в шторке подсвечивается, пока приложение открыто
         KuchaTileService.appVisible = true
         KuchaTileService.requestRefresh(this)

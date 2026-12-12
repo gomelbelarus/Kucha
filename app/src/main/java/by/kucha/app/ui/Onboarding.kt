@@ -145,8 +145,8 @@ private val slides = listOf(
         "Добавьте плитку «Бурт» в шторку — она покажет общий итог и откроет приложение одним нажатием. Пока приложение открыто, плитка подсвечена.",
     ) { TileDemo(it) },
     Slide(
-        "Настройки",
-        "Кнопка с шестерёнкой открывает шторку настроек: тема приложения (системная, светлая, тёмная, AMOLED) и погодные эффекты — снег, дождь, солнце по погоде в Гомеле. Там же — проверка обновлений.",
+        "Погода и настройки",
+        "Слева в шапке — время суток, температура воздуха и осадки. Шестерёнка открывает настройки: тема (системная, светлая, тёмная, AMOLED) и погодные эффекты — снег, дождь, солнце по погоде в Гомеле.",
     ) { SettingsDemo(it) },
     Slide(
         "Обновления",
@@ -1104,8 +1104,12 @@ private fun TileDemo(active: Boolean) {
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Бурт", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Surface(shape = RoundedCornerShape(28.dp), color = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(18.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(percent = 50), color = scheme.tertiaryContainer, contentColor = scheme.onTertiaryContainer,
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onTertiaryContainer.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(horizontal = 36.dp, vertical = 18.dp)) {
                         Text("Всего в 2 буртах", style = MaterialTheme.typography.bodyMedium)
                         Text("429 т", fontSize = 40.sp, fontWeight = FontWeight.SemiBold, lineHeight = 44.sp)
                     }
@@ -1295,7 +1299,17 @@ private fun SettingsDemo(active: Boolean) {
         val h = with(LocalDensity.current) { maxHeight.toPx() }
         Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Бурт", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
+                // Шапка как в приложении: время суток, температура и осадки слева
+                Row(Modifier.weight(1f).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(painterResource(R.drawable.ic_tod_evening), null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
+                    Column {
+                        Text("ВЕЧЕР", fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.Light, color = scheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (enabled) Icon(painterResource(R.drawable.ic_precip_snow), null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                            Text(if (enabled) "-3° · снег 0,3 мм" else "-3° · без осадков", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                        }
+                    }
+                }
                 Surface(shape = CircleShape, color = scheme.secondaryContainer, modifier = Modifier.size(40.dp).target(tg, "gear")) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Settings, null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = gear })
