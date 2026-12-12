@@ -2,5 +2,6 @@
     <!-- Значок приложения берёт цвета из системной палитры Material You (обои / тема телефона) -->
     <color name="ic_bg">@android:color/system_accent1_100</color>
     <color name="ic_fg">@android:color/system_accent1_700</color>
+    <color name="ic_fg2">@android:color/system_accent3_600</color>
     <color name="splash_bg">#FFFEF7FF</color>
 </resources>

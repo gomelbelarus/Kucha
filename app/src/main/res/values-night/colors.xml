@@ -2,5 +2,6 @@
     <!-- Тёмная тема телефона: тёмный фон и светлая пирамида, оттенок — из обоев -->
     <color name="ic_bg">@android:color/system_accent2_800</color>
     <color name="ic_fg">@android:color/system_accent1_100</color>
+    <color name="ic_fg2">@android:color/system_accent3_100</color>
     <color name="splash_bg">#FF141218</color>
 </resources>
