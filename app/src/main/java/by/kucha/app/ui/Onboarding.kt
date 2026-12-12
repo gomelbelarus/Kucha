@@ -88,6 +88,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
@@ -138,7 +139,7 @@ private val slides = listOf(
     ) { RenameDemo(it) },
     Slide(
         "Поделиться расчётом",
-        "Кнопка «Поделиться» отправит размеры, количество контейнеров и массу бурта в мессенджер, почту или заметки.",
+        "Кнопка «Поделиться» отправит картинку PNG (1080 × 2340) с расчётом бурта — размеры, контейнеры и массу — в мессенджер, почту или заметки.",
     ) { ShareDemo(it) },
     Slide(
         "Плитка в шторке",
@@ -488,7 +489,8 @@ private fun CalcDemo(active: Boolean) {
         ) {
             // Итог
             Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(percent = 50),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onPrimaryContainer.copy(alpha = 0.45f)),
                 color = scheme.primaryContainer,
                 contentColor = scheme.onPrimaryContainer,
                 modifier = Modifier.fillMaxWidth().graphicsLayer {
@@ -496,7 +498,7 @@ private fun CalcDemo(active: Boolean) {
                     scaleX = s; scaleY = s
                 },
             ) {
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                Column(Modifier.padding(horizontal = 34.dp, vertical = 16.dp)) {
                     Text("Всего в бурте", style = MaterialTheme.typography.bodyMedium)
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("$tons", fontSize = 44.sp, fontWeight = FontWeight.SemiBold, lineHeight = 48.sp)
@@ -506,8 +508,12 @@ private fun CalcDemo(active: Boolean) {
                 }
             }
             // Нижний ряд
-            Surface(shape = RoundedCornerShape(24.dp), color = Kc.card, border = Kc.cardBorder, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp)) {
+            Surface(
+                shape = RoundedCornerShape(percent = 50), color = Kc.card,
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 18.dp)) {
                     Text("Нижний ряд", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -554,7 +560,7 @@ private fun DemoField(label: String, value: String, cursor: Boolean, focused: Bo
     Box(
         modifier
             .height(52.dp)
-            .border(if (focused) 2.dp else 1.dp, if (focused) scheme.primary else scheme.outline, RoundedCornerShape(14.dp))
+            .border(if (focused) 2.dp else 1.dp, if (focused) scheme.primary else scheme.outline, RoundedCornerShape(percent = 50))
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -865,8 +871,12 @@ private fun ShareDemo(active: Boolean) {
                 Icon(Icons.Filled.Delete, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.padding(8.dp).size(22.dp))
             }
             Spacer(Modifier.height(12.dp))
-            Surface(shape = RoundedCornerShape(28.dp), color = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+            Surface(
+                shape = RoundedCornerShape(percent = 50), color = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer,
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onPrimaryContainer.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(horizontal = 34.dp, vertical = 16.dp)) {
                     Text("Всего в бурте", style = MaterialTheme.typography.bodyMedium)
                     Text("280 т", fontSize = 40.sp, fontWeight = FontWeight.SemiBold, lineHeight = 44.sp)
                     Text("280 контейнеров", style = MaterialTheme.typography.bodyMedium)
@@ -895,12 +905,14 @@ private fun ShareDemo(active: Boolean) {
                 Text("Бурт №1", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Surface(shape = RoundedCornerShape(14.dp), color = scheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        "Нижний ряд: 22 × 7 = 154 конт.\nВерхний ряд: 21 × 6 = 126 конт.\nВсего: 280 конт. = 280 т",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(10.dp),
-                    )
+                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MiniShareImage(Modifier.width(34.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("Бурт_1.png", style = MaterialTheme.typography.labelLarge)
+                            Text("Картинка PNG · 1080 × 2340", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -921,7 +933,7 @@ private fun ShareDemo(active: Boolean) {
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = 28.dp)
-                .widthIn(max = 320.dp)
+                .widthIn(max = 160.dp)
                 .graphicsLayer {
                     transformOrigin = TransformOrigin(0.9f, 1f)
                     val s = 0.5f + 0.5f * sent
@@ -929,12 +941,9 @@ private fun ShareDemo(active: Boolean) {
                     alpha = sent.coerceIn(0f, 1f)
                 },
         ) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text("Бурт №1", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    "Нижний ряд: 22 × 7 = 154 конт.\nВерхний ряд: 21 × 6 = 126 конт.\nМасса контейнера: 1 т\nВсего: 280 конт. = 280 т",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+            Column(Modifier.padding(8.dp)) {
+                // Отправленная картинка с расчётом
+                MiniShareImage(Modifier.width(100.dp).align(Alignment.CenterHorizontally))
                 Row(Modifier.align(Alignment.End).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Отправлено", style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.width(4.dp))
@@ -1404,6 +1413,34 @@ private fun DemoChoice(title: String, sub: String, selected: Boolean, modifier: 
                 ) { if (selected) Icon(Icons.Filled.Check, null, tint = scheme.onPrimary, modifier = Modifier.size(14.dp)) }
             }
             Text(sub, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        }
+    }
+}
+
+
+/** Миниатюра картинки «Поделиться» (1080 × 2340): заголовок, пирамида, пилюля итога, пилюли строк. */
+@Composable
+private fun MiniShareImage(modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = !Kc.light
+    androidx.compose.foundation.Canvas(modifier.aspectRatio(1080f / 2340f).clip(RoundedCornerShape(6.dp))) {
+        val w = size.width
+        val u = w / 1080f
+        drawRect(if (dark) scheme.surfaceContainer else scheme.surfaceContainerHigh)
+        drawRoundRect(scheme.onSurface.copy(alpha = 0.8f), Offset(72 * u, 250 * u), androidx.compose.ui.geometry.Size(520 * u, 70 * u), androidx.compose.ui.geometry.CornerRadius(20 * u))
+        drawRoundRect(scheme.onSurfaceVariant.copy(alpha = 0.5f), Offset(72 * u, 350 * u), androidx.compose.ui.geometry.Size(700 * u, 34 * u), androidx.compose.ui.geometry.CornerRadius(17 * u))
+        for (i in 0 until 8) drawCircle(scheme.onSurface, 30 * u, Offset(w / 2 - 86 * u * 3.5f + i * 86 * u, 600 * u))
+        for (i in 0 until 7) drawCircle(scheme.onSurface, 28 * u, Offset(w / 2 - 86 * u * 3f + i * 86 * u, 533 * u))
+        val heroColor = if (dark) scheme.primaryContainer else scheme.primary
+        drawRoundRect(heroColor, Offset(60 * u, 720 * u), androidx.compose.ui.geometry.Size(960 * u, 460 * u), androidx.compose.ui.geometry.CornerRadius(230 * u))
+        val heroFg = if (dark) scheme.onPrimaryContainer else scheme.onPrimary
+        drawRoundRect(heroFg, Offset(210 * u, 900 * u), androidx.compose.ui.geometry.Size(380 * u, 150 * u), androidx.compose.ui.geometry.CornerRadius(30 * u))
+        repeat(3) { i ->
+            val top = (1250 + i * 236) * u
+            drawRoundRect(if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest, Offset(60 * u, top), androidx.compose.ui.geometry.Size(960 * u, 200 * u), androidx.compose.ui.geometry.CornerRadius(100 * u))
+            drawRoundRect(scheme.outlineVariant, Offset(60 * u, top), androidx.compose.ui.geometry.Size(960 * u, 200 * u), androidx.compose.ui.geometry.CornerRadius(100 * u), style = androidx.compose.ui.graphics.drawscope.Stroke(3 * u))
+            drawCircle(scheme.secondaryContainer, 52 * u, Offset(170 * u, top + 100 * u))
+            drawRoundRect(scheme.primary, Offset(780 * u, top + 70 * u), androidx.compose.ui.geometry.Size(150 * u, 60 * u), androidx.compose.ui.geometry.CornerRadius(30 * u))
         }
     }
 }
