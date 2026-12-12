@@ -169,13 +169,8 @@ fun PileListPane(
                 item(key = "empty") { EmptyList(Modifier.animateItem()) }
             }
             itemsIndexed(piles, key = { _, p -> p.id }) { index, pile ->
-                val first = index == 0
-                val last = index == piles.lastIndex
-                // Expressive «сегментированный» список: крайние карточки сильнее скруглены
-                val shape = RoundedCornerShape(
-                    topStart = if (first) 28.dp else 8.dp, topEnd = if (first) 28.dp else 8.dp,
-                    bottomStart = if (last) 28.dp else 8.dp, bottomEnd = if (last) 28.dp else 8.dp,
-                )
+                // Пилюля с контуром — в общем стиле с итогом и плавающей панелью
+                val shape = RoundedCornerShape(percent = 50)
                 SwipeablePileCard(
                     pile = pile,
                     shapeIndex = Math.floorMod(pile.id, pileShapes.size.toLong()).toInt(),
@@ -205,7 +200,7 @@ fun PileListPane(
                     state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = barSpace),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     content = pileItems,
                 )
             }
@@ -226,7 +221,7 @@ fun PileListPane(
                     top = padding.calculateTopPadding(),
                     bottom = padding.calculateBottomPadding() + barSpace + 8.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(key = "header") {
                     // Кнопка обновлений в своей строке: подсказки встроены в разметку
@@ -426,12 +421,13 @@ private fun PileCard(
                     onLongClickLabel = "Переименовать",
                 ),
             shape = shape,
+            // Контур всегда: у выбранной — акцентный, у остальных — спокойный
             border = when {
-                // Выбранный: акцентная рамка (в тёмной теме — только при повышенном контрасте)
                 selected && Kc.contrast == ContrastLevel.High -> BorderStroke(2.dp, scheme.primary)
-                selected && (!dark || Kc.contrast == ContrastLevel.Medium) -> BorderStroke(1.5.dp, scheme.primary)
-                selected -> null
-                else -> Kc.cardBorder
+                selected -> BorderStroke(1.5.dp, scheme.primary)
+                Kc.contrast == ContrastLevel.High -> BorderStroke(1.5.dp, scheme.outline)
+                dark -> BorderStroke(1.dp, scheme.outlineVariant)
+                else -> BorderStroke(1.dp, scheme.outline.copy(alpha = 0.45f))
             },
             colors = CardDefaults.cardColors(
                 containerColor = when {
@@ -443,7 +439,7 @@ private fun PileCard(
             ),
         ) {
             Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                Modifier.padding(start = 18.dp, end = 26.dp, top = 14.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {

@@ -434,12 +434,12 @@ private fun DemoCard(
     val scheme = MaterialTheme.colorScheme
     val shapes = listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny)
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(percent = 50),
         color = Kc.card,
-        border = Kc.cardBorder,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (Kc.light) scheme.outline.copy(alpha = 0.45f) else scheme.outlineVariant),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 16.dp, end = 22.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(44.dp).clip(shapes[shapeIndex % shapes.size].toShape()).background(scheme.primaryContainer))
                 AnimatedContent(badge, label = "badge") {
