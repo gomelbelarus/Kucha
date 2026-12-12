@@ -88,6 +88,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -104,7 +110,7 @@ import kotlin.math.roundToInt
 /** Показываем знакомство с функциями один раз — при первом запуске. */
 object Onboarding {
     private const val PREFS = "kucha_onboarding"
-    private const val KEY_DONE = "done_v3" // v3: обзор обновлён в 2.15 (настройки) — покажем один раз и после обновления
+    private const val KEY_DONE = "done_v4" // v4: обзор переработан в 2.21 (3 экрана) — покажем один раз и после обновления
 
     fun shouldShow(context: Context): Boolean =
         !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DONE, false)
@@ -114,45 +120,47 @@ object Onboarding {
     }
 }
 
+/** Сцена внутри экрана: короткая живая демонстрация одной функции. */
+private class Scene(
+    val label: String,
+    val icon: ImageVector,
+    val durationMs: Int,
+    val demo: @Composable (active: Boolean) -> Unit,
+)
+
 private class Slide(
     val title: String,
     val text: String,
-    val demo: @Composable (active: Boolean) -> Unit,
+    val scenes: List<Scene>,
 )
 
 private val slides = listOf(
     Slide(
-        "Расчёт за секунды",
-        "Введите длину и ширину нижнего ряда — верхний ряд и масса бурта посчитаются сами. Масса контейнера: 0,5 т или 1 т.",
-    ) { CalcDemo(it) },
+        "Обзор функций",
+        "Введите длину и ширину нижнего ряда — верхний ряд и масса посчитаются сами. Смахните карточку, чтобы удалить бурт, а долгим нажатием дайте ему своё имя.",
+        listOf(
+            Scene("Расчёт за секунды", Icons.Filled.Create, 5600) { CalcDemo(it) },
+            Scene("Свайп — удалить", Icons.Filled.Delete, 5200) { SwipeDemo(it) },
+            Scene("Долгое нажатие — переименовать", Icons.Filled.Edit, 7000) { RenameDemo(it) },
+        ),
+    ),
     Slide(
-        "Панель «Очистить» и «Новый бурт»",
-        "Плавающая панель из матового стекла всегда под рукой. Подсветка перетекает к нажатой кнопке: «Новый бурт» добавляет расчёт, «Очистить» удаляет все бурты после подтверждения.",
-    ) { BarDemo(it) },
+        "Кнопка «Поделиться»",
+        "Одно нажатие рядом с настройками — и все бурты собираются на белый лист A4: таблица с размерами, контейнерами и массой. Картинка уходит в мессенджер, почту или заметки.",
+        listOf(
+            Scene("Лист A4 со всеми буртами", Icons.Filled.Share, 9800) { SharePaperDemo(it) },
+        ),
+    ),
     Slide(
-        "Свайп — удалить",
-        "Смахните карточку бурта в сторону, чтобы удалить её. Передумали — нажмите «Отменить» в уведомлении внизу.",
-    ) { SwipeDemo(it) },
-    Slide(
-        "Долгое нажатие — переименовать",
-        "Нажмите и удерживайте карточку бурта, выберите «Переименовать?» и введите своё название.",
-    ) { RenameDemo(it) },
-    Slide(
-        "Поделиться расчётом",
-        "Кнопка «Поделиться» рядом с настройками отправит картинку PNG — белый лист A4 с таблицей всех буртов: названия, размеры, контейнеры и масса — в мессенджер, почту или заметки.",
-    ) { ShareDemo(it) },
-    Slide(
-        "Плитка в шторке",
-        "Добавьте плитку «Бурт» в шторку — она покажет общий итог и откроет приложение одним нажатием. Пока приложение открыто, плитка подсвечена.",
-    ) { TileDemo(it) },
-    Slide(
-        "Погода и настройки",
-        "Слева в шапке — время суток, температура воздуха и осадки. Шестерёнка открывает настройки: тема (системная, светлая, тёмная, AMOLED) и погодные эффекты — снег, дождь, солнце по погоде в Гомеле.",
-    ) { SettingsDemo(it) },
-    Slide(
-        "Обновления",
-        "Приложение само проверяет новые версии. В окне обновления — что изменилось, загрузка со скоростью и временем, установка одной кнопкой.",
-    ) { UpdateDemo(it) },
+        "Обзор интерфейса",
+        "Стеклянная панель «Очистить» и «Новый бурт», погода и время суток в шапке, темы и погодные эффекты в настройках, плитка в шторке и обновления в одно касание.",
+        listOf(
+            Scene("Стеклянная панель", Icons.Filled.Add, 7600) { BarDemo(it) },
+            Scene("Погода и настройки", Icons.Filled.Settings, 9400) { SettingsDemo(it) },
+            Scene("Плитка в шторке", Icons.Filled.Notifications, 7000) { TileDemo(it) },
+            Scene("Обновления", Icons.Filled.Refresh, 9000) { UpdateDemo(it) },
+        ),
+    ),
 )
 
 /** Знакомство с приложением: живые слайды с кнопкой «Далее». */
@@ -172,7 +180,17 @@ fun OnboardingScreen(onDone: () -> Unit) {
             val landscape = maxWidth > maxHeight && maxHeight < 600.dp
 
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-                SlidePage(slides[page], page, landscape, active = pager.currentPage == page)
+                // Перелистывание с глубиной: соседний экран чуть меньше и прозрачнее
+                Box(
+                    Modifier.fillMaxSize().graphicsLayer {
+                        val o = abs((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                        alpha = 1f - 0.55f * o
+                        val sc = 1f - 0.08f * o
+                        scaleX = sc; scaleY = sc
+                    }
+                ) {
+                    SlidePage(slides[page], page, landscape, active = pager.currentPage == page)
+                }
             }
 
             // «Пропустить»
@@ -242,6 +260,22 @@ private fun PagerDots(count: Int, current: Int) {
 
 @Composable
 private fun SlidePage(slide: Slide, index: Int, landscape: Boolean, active: Boolean) {
+    // Каскадное появление текста при открытии экрана
+    val enter = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(active) {
+        if (active) {
+            enter.snapTo(0f)
+            enter.animateTo(1f, tween(900, easing = LinearEasing))
+        }
+    }
+    val density = LocalDensity.current
+    fun Modifier.stagger(start: Float) = graphicsLayer {
+        val v = ease(((enter.value - start) / 0.45f).coerceIn(0f, 1f))
+        alpha = v
+        translationY = (1f - v) * with(density) { 22.dp.toPx() }
+    }
+    var scene by remember { mutableIntStateOf(0) }
+
     val text: @Composable (Modifier, TextAlign, Alignment.Horizontal) -> Unit = { m, align, h ->
         Column(m, horizontalAlignment = h) {
             Text(
@@ -249,16 +283,42 @@ private fun SlidePage(slide: Slide, index: Int, landscape: Boolean, active: Bool
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
+                modifier = Modifier.stagger(0f),
             )
             Spacer(Modifier.height(6.dp))
-            Text(slide.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = align)
+            Text(
+                slide.title,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = align,
+                modifier = Modifier.stagger(0.12f),
+            )
             Spacer(Modifier.height(8.dp))
             Text(
                 slide.text,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = align,
+                modifier = Modifier.stagger(0.26f),
             )
+        }
+    }
+    val demo: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
+            SceneBar(slide.scenes, scene, active, onPick = { scene = it }, onNext = { scene = (scene + 1) % slide.scenes.size })
+            Spacer(Modifier.height(10.dp))
+            DemoFrame(Modifier.weight(1f).fillMaxWidth(), active) {
+                AnimatedContent(
+                    targetState = scene,
+                    transitionSpec = {
+                        val dir = if (targetState > initialState || (initialState == slide.scenes.lastIndex && targetState == 0)) 1 else -1
+                        (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 260f)) { w -> dir * w / 2 } +
+                            fadeIn(tween(320)) + scaleIn(initialScale = 0.92f))
+                            .togetherWith(androidx.compose.animation.slideOutHorizontally(tween(280)) { w -> -dir * w / 3 } + fadeOut(tween(220)) + scaleOut(targetScale = 0.94f))
+                    },
+                    label = "scene",
+                ) { i -> Box(Modifier.fillMaxSize()) { slide.scenes[i].demo(active && i == scene) } }
+            }
         }
     }
     if (landscape) {
@@ -267,32 +327,122 @@ private fun SlidePage(slide: Slide, index: Int, landscape: Boolean, active: Bool
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(28.dp),
         ) {
-            DemoFrame(Modifier.weight(1f).fillMaxHeight(), active) { slide.demo(active) }
+            demo(Modifier.weight(1f).fillMaxHeight())
             text(Modifier.weight(1f).padding(top = 40.dp, bottom = 80.dp), TextAlign.Start, Alignment.Start)
         }
     } else {
         Column(
-            Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 56.dp, bottom = 96.dp),
+            Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 52.dp, bottom = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            DemoFrame(Modifier.weight(1f).fillMaxWidth().widthIn(max = 440.dp), active) { slide.demo(active) }
-            Spacer(Modifier.height(24.dp))
+            demo(Modifier.weight(1f).fillMaxWidth().widthIn(max = 440.dp))
+            Spacer(Modifier.height(20.dp))
             text(Modifier.fillMaxWidth().widthIn(max = 440.dp).padding(horizontal = 8.dp), TextAlign.Center, Alignment.CenterHorizontally)
         }
     }
 }
 
-/** Рамка «экрана» демонстрации с медленно вращающейся expressive-фигурой на фоне. */
+/**
+ * Полоски сцен в стиле «историй»: текущая заполняется за время сцены, затем — следующая сцена.
+ * Под ними — пилюля с названием и значком текущей сцены. Полоски нажимаются.
+ */
+@Composable
+private fun SceneBar(scenes: List<Scene>, current: Int, active: Boolean, onPick: (Int) -> Unit, onNext: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
+    val progress = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(current, active) {
+        progress.snapTo(0f)
+        if (!active) return@LaunchedEffect
+        progress.animateTo(1f, tween(scenes[current].durationMs, easing = LinearEasing))
+        onNext()
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (scenes.size > 1) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                scenes.forEachIndexed { i, _ ->
+                    val fill = when {
+                        i < current -> 1f
+                        i == current -> progress.value
+                        else -> 0f
+                    }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(14.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                indication = null,
+                            ) { if (i != current) { haptics.tap(); onPick(i) } },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(scheme.outlineVariant.copy(alpha = 0.7f))) {
+                            Box(Modifier.fillMaxWidth(fill).fillMaxHeight().clip(CircleShape).background(scheme.primary))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+        AnimatedContent(
+            targetState = current,
+            transitionSpec = {
+                (androidx.compose.animation.slideInVertically { it } + fadeIn() + scaleIn(initialScale = 0.85f))
+                    .togetherWith(androidx.compose.animation.slideOutVertically { -it } + fadeOut())
+                    .using(androidx.compose.animation.SizeTransform(clip = false))
+            },
+            label = "sceneChip",
+        ) { i ->
+            Surface(
+                shape = CircleShape,
+                color = scheme.secondaryContainer,
+                contentColor = scheme.onSecondaryContainer,
+                border = androidx.compose.foundation.BorderStroke(1.dp, scheme.onSecondaryContainer.copy(alpha = 0.25f)),
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(scenes[i].icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(scenes[i].label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Рамка «экрана» демонстрации: пилюлеобразные скругления с контуром, две медленно вращающиеся
+ * expressive-фигуры и плавающие цветные «облака» на фоне.
+ */
 @Composable
 private fun DemoFrame(modifier: Modifier, active: Boolean, content: @Composable BoxScope.() -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val spin = loopMs(24_000, active) / 24_000f * 360f
+    val loop = loopMs(24_000, active) / 24_000f
+    val spin = loop * 360f
+    val shape = RoundedCornerShape(40.dp)
     Box(
         modifier
-            .clip(RoundedCornerShape(36.dp))
+            .clip(shape)
             .background(Kc.detailBackground)
-            .then(Kc.cardBorder?.let { Modifier.border(it, RoundedCornerShape(36.dp)) } ?: Modifier),
+            .border(1.dp, if (Kc.light) scheme.outline.copy(alpha = 0.45f) else scheme.outlineVariant, shape),
     ) {
+        // Плавающие цветные облака
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val a = loop * 2f * Math.PI.toFloat()
+            val blobs = listOf(
+                Triple(scheme.primary, Offset(0.25f + 0.12f * kotlin.math.sin(a), 0.3f + 0.08f * kotlin.math.cos(a * 2)), 0.55f),
+                Triple(scheme.tertiary, Offset(0.8f + 0.1f * kotlin.math.cos(a), 0.75f + 0.1f * kotlin.math.sin(a)), 0.5f),
+                Triple(scheme.secondary, Offset(0.55f + 0.15f * kotlin.math.sin(a * 2 + 1f), 0.55f + 0.12f * kotlin.math.cos(a + 2f)), 0.4f),
+            )
+            blobs.forEach { (color, pos, r) ->
+                val center = Offset(size.width * pos.x, size.height * pos.y)
+                val radius = size.minDimension * r
+                drawCircle(
+                    androidx.compose.ui.graphics.Brush.radialGradient(listOf(color.copy(alpha = 0.10f), Color.Transparent), center, radius),
+                    radius, center,
+                )
+            }
+        }
         Box(
             Modifier
                 .align(Alignment.TopEnd)
@@ -839,36 +989,54 @@ private fun MenuRow(icon: ImageVector, text: String, modifier: Modifier, bold: B
 // 4. Поделиться
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * «Поделиться»: нажатие в шапке → из кнопки вылетает лист A4 и «печатается» строка за строкой
+ * (итоги считаются на глазах) → лист уменьшается в окно «Поделиться» → отправка с искрами.
+ */
 @Composable
-private fun ShareDemo(active: Boolean) {
-    val t = loopMs(6400, active)
+private fun SharePaperDemo(active: Boolean) {
+    val t = loopMs(9800, active)
     val tg = rememberTargets()
     val scheme = MaterialTheme.colorScheme
 
-    val sheet = easeOut(seg(t, 800f, 1250f)) * (1f - ease(seg(t, 2100f, 2450f)))
-    val sent = back(seg(t, 2400f, 2850f)) * (1f - seg(t, 5600f, 5950f))
-    val shareTap = press(t, 700f)
+    val tap = 900f
+    val fly = easeOut(seg(t, 1000f, 1650f))
+    val shrink = ease(seg(t, 4300f, 4950f))
+    val paperAlpha = seg(t, 1000f, 1150f) * (1f - seg(t, 4880f, 4960f))
+    val sheet = easeOut(seg(t, 4300f, 4850f)) * (1f - ease(seg(t, 5950f, 6350f)))
+    val thumb = seg(t, 4880f, 4960f)
+    val sent = back(seg(t, 6250f, 6750f)) * (1f - seg(t, 9200f, 9650f))
+    val burst = seg(t, 6350f, 7400f)
+    val dim = maxOf(fly * (1f - shrink), sheet).coerceIn(0f, 1f)
+    // Пульсирующее кольцо вокруг кнопки до нажатия
+    val pulse = if (t < tap) ((t % 900f) / 900f) else 0f
 
     BoxWithConstraints(Modifier.fillMaxSize().demoRoot(tg)) {
-        val sheetH = with(LocalDensity.current) { maxHeight.toPx() }
+        val wPx = with(LocalDensity.current) { maxWidth.toPx() }
+        val hPx = with(LocalDensity.current) { maxHeight.toPx() }
+        val paperW = minOf(maxWidth * 0.8f, maxHeight * 0.86f / 1.414f)
+        val u = paperW / 300f // «единица» листа
+
+        // Экран списка
         Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Шапка списка: «Поделиться» слева от настроек
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Бурт", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
-                Box(
-                    Modifier
-                        .target(tg, "share")
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(scheme.secondaryContainer)
-                        .background(scheme.primary.copy(alpha = 0.25f * shareTap + 0.12f * sheet)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Filled.Share, contentDescription = null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+                Box(contentAlignment = Alignment.Center) {
+                    if (pulse > 0f) Box(
+                        Modifier.size(40.dp).graphicsLayer { val sc = 1f + pulse * 0.7f; scaleX = sc; scaleY = sc; alpha = (1f - pulse) * 0.8f }
+                            .border(2.dp, scheme.primary, CircleShape)
+                    )
+                    Box(
+                        Modifier.target(tg, "share").size(40.dp).clip(CircleShape)
+                            .background(if (t in tap..4300f) scheme.primary else scheme.secondaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.Share, null, tint = if (t in tap..4300f) scheme.onPrimary else scheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+                    }
                 }
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(40.dp).clip(CircleShape).background(scheme.secondaryContainer), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Settings, contentDescription = null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Filled.Settings, null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
                 }
             }
             Surface(
@@ -876,49 +1044,39 @@ private fun ShareDemo(active: Boolean) {
                 border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onTertiaryContainer.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(Modifier.padding(horizontal = 34.dp, vertical = 16.dp)) {
-                    Text("Всего в 2 буртах", style = MaterialTheme.typography.bodyMedium)
-                    Text("429 т", fontSize = 40.sp, fontWeight = FontWeight.SemiBold, lineHeight = 44.sp)
-                    Text("429 контейнеров", style = MaterialTheme.typography.bodyMedium)
+                Column(Modifier.padding(horizontal = 34.dp, vertical = 14.dp)) {
+                    Text("Всего в 3 буртах", style = MaterialTheme.typography.bodyMedium)
+                    Text("569 т", fontSize = 36.sp, fontWeight = FontWeight.SemiBold, lineHeight = 40.sp)
                 }
             }
             DemoCard("Бурт №1", "22 × 7 · 280 конт. · 1 т", "280 т", "1", 0)
             DemoCard("Бурт №2", "14 × 6 · 149 конт. · 1 т", "149 т", "2", 1)
+            DemoCard("Северный", "22 × 7 · 280 конт. · 0,5 т", "140 т", "С", 2)
         }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim * 0.45f }.background(Color.Black))
 
-        // Системное окно «Поделиться»
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = sheet }
-                .background(Color.Black.copy(alpha = 0.3f))
-        )
+        // Окно «Поделиться»
         Surface(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             color = scheme.surfaceContainerHigh,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .graphicsLayer { translationY = (1f - sheet) * sheetH },
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().offset { IntOffset(0, ((1f - sheet) * hPx).roundToInt()) },
         ) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(width = 32.dp, height = 4.dp).clip(CircleShape).background(scheme.outline))
                 Spacer(Modifier.height(10.dp))
-                Text("Бурты", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Surface(shape = RoundedCornerShape(14.dp), color = scheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MiniShareImage(Modifier.width(34.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text("Бурты.png", style = MaterialTheme.typography.labelLarge)
-                            Text("Лист A4 · PNG", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                        }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(44.dp).target(tg, "thumb").graphicsLayer { alpha = thumb }) {
+                        MiniShareImage(Modifier.fillMaxWidth().border(1.dp, scheme.outlineVariant, RoundedCornerShape(4.dp)))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Бурты.png", style = MaterialTheme.typography.titleSmall)
+                        Text("Лист A4 · PNG", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ShareApp(Icons.AutoMirrored.Filled.Send, "Мессенджер", scheme.primary, scheme.onPrimary, Modifier.target(tg, "app"), pressed = press(t, 2000f))
+                    ShareApp(Icons.AutoMirrored.Filled.Send, "Мессенджер", scheme.primary, scheme.onPrimary, Modifier.target(tg, "app"), pressed = press(t, 5750f))
                     ShareApp(Icons.Filled.Email, "Почта", scheme.tertiary, scheme.onTertiary)
                     ShareApp(Icons.Filled.Edit, "Заметки", scheme.secondary, scheme.onSecondary)
                     ShareApp(Icons.Filled.Person, "Контакт", scheme.error, scheme.onError)
@@ -926,42 +1084,189 @@ private fun ShareDemo(active: Boolean) {
             }
         }
 
-        // Отправленное сообщение
-        Surface(
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 24.dp, bottomEnd = 6.dp),
-            color = scheme.primary,
-            contentColor = scheme.onPrimary,
-            shadowElevation = 8.dp,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = 28.dp)
-                .widthIn(max = 160.dp)
-                .graphicsLayer {
-                    transformOrigin = TransformOrigin(0.9f, 1f)
-                    val s = 0.5f + 0.5f * sent
-                    scaleX = s; scaleY = s
-                    alpha = sent.coerceIn(0f, 1f)
-                },
-        ) {
-            Column(Modifier.padding(8.dp)) {
-                // Отправленная картинка с расчётом
-                MiniShareImage(Modifier.width(100.dp).align(Alignment.CenterHorizontally))
-                Row(Modifier.align(Alignment.End).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Отправлено", style = MaterialTheme.typography.labelSmall)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Filled.Done, contentDescription = null, modifier = Modifier.size(14.dp))
+        // Лист A4: вылетает из кнопки, «печатается», затем уменьшается в окно «Поделиться»
+        if (paperAlpha > 0.01f) {
+            val center = Offset(wPx / 2f, hPx / 2f)
+            val from = tg["share"] - center
+            val to = tg["thumb"] - center
+            val shrinkScale = with(LocalDensity.current) { 44.dp.toPx() } / with(LocalDensity.current) { paperW.toPx() }
+            PrintedPaper(
+                t = t,
+                u = u,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .width(paperW)
+                    .graphicsLayer {
+                        val sFly = 0.08f + 0.92f * fly
+                        val sc = sFly * (1f - shrink) + shrinkScale * shrink
+                        scaleX = sc; scaleY = sc
+                        translationX = from.x * (1f - fly) + to.x * shrink
+                        translationY = from.y * (1f - fly) + to.y * shrink
+                        rotationX = (1f - fly) * 40f
+                        rotationZ = (1f - fly) * -12f + shrink * 0f
+                        cameraDistance = 14f * density
+                        alpha = paperAlpha
+                    },
+            )
+        }
+
+        // Отправлено: пузырь сообщения с миниатюрой листа и искры
+        if (sent > 0.01f) {
+            Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.size(260.dp)) {
+                    if (burst in 0.001f..0.999f) {
+                        val colors = listOf(scheme.primary, scheme.tertiary, scheme.secondary, scheme.error)
+                        repeat(18) { i ->
+                            val ang = i / 18f * 2f * Math.PI.toFloat() + 0.3f
+                            val dist = size.minDimension * (0.18f + 0.32f * easeOut(burst))
+                            val c = Offset(size.width / 2 + kotlin.math.cos(ang) * dist, size.height / 2 + kotlin.math.sin(ang) * dist)
+                            drawCircle(colors[i % colors.size].copy(alpha = 1f - burst), (if (i % 2 == 0) 5f else 3.5f) * density * (1f - burst * 0.5f), c)
+                        }
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 24.dp, bottomEnd = 6.dp),
+                    color = scheme.primary,
+                    contentColor = scheme.onPrimary,
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.graphicsLayer {
+                        transformOrigin = TransformOrigin(0.9f, 1f)
+                        val sc = 0.5f + 0.5f * sent
+                        scaleX = sc; scaleY = sc
+                        alpha = sent.coerceIn(0f, 1f)
+                    },
+                ) {
+                    Column(Modifier.padding(8.dp)) {
+                        MiniShareImage(Modifier.width(96.dp))
+                        Row(Modifier.align(Alignment.End).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Отправлено", style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Filled.Done, contentDescription = null, modifier = Modifier.size(14.dp))
+                        }
+                    }
                 }
             }
         }
 
-        val startPos = tg["share"] + Offset(0f, 220f)
-        val pos = when {
-            t < 600f -> lerp(startPos, tg["share"], ease(seg(t, 150f, 600f)))
-            t < 1500f -> tg["share"]
-            else -> lerp(tg["share"], tg["app"], ease(seg(t, 1500f, 1900f)))
+        // Подпись этапа
+        val stage = when {
+            t < 1000f -> "Нажмите «Поделиться»"
+            t < 4300f -> "Лист A4 с таблицей буртов"
+            t < 6250f -> "Выберите, куда отправить"
+            else -> "Готово!"
         }
-        val alpha = seg(t, 100f, 350f) * (1f - seg(t, 2200f, 2450f))
-        Finger(pos, alpha, pressed = press(t, 700f) + press(t, 2000f), ring = ripple(t, 700f) + ripple(t, 2000f))
+        AnimatedContent(
+            stage,
+            transitionSpec = { (fadeIn(tween(300)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(200)) },
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp),
+            label = "stage",
+        ) { label ->
+            Surface(shape = CircleShape, color = scheme.inverseSurface, contentColor = scheme.inverseOnSurface, shadowElevation = 4.dp) {
+                Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+            }
+        }
+
+        val pos = when {
+            t < 1000f -> tg["share"]
+            t < 5000f -> lerp(tg["share"], tg["app"], ease(seg(t, 4950f, 5450f)))
+            else -> lerp(tg["share"], tg["app"], ease(seg(t, 4950f, 5450f)))
+        }
+        val alpha = seg(t, 200f, 450f) * (1f - seg(t, 1100f, 1300f)) + seg(t, 4950f, 5200f) * (1f - seg(t, 6000f, 6250f))
+        Finger(pos, alpha, pressed = press(t, tap) + press(t, 5750f), ring = ripple(t, tap) + ripple(t, 5750f))
+    }
+}
+
+/** Лист A4 крупно: строки «печатаются» по очереди, итоги считаются на глазах. */
+@Composable
+private fun PrintedPaper(t: Float, u: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val dens = LocalDensity.current
+    fun fs(v: Float) = with(dens) { (u * v).toSp() }
+    val ink = Color(0xFF1A1A1A)
+    val grey = Color(0xFF6B6B6B)
+    val rule = Color(0xFFD0D0D0)
+    fun reveal(i: Int) = ease(seg(t, 1550f + i * 170f, 1550f + i * 170f + 380f))
+    fun Modifier.line(i: Int) = graphicsLayer {
+        val r = reveal(i)
+        alpha = r
+        translationY = (1f - r) * 10f * dens.density
+    }
+    val count = ease(seg(t, 2100f, 3100f))
+    val sweep = seg(t, 3500f, 4100f)
+    val rows = listOf(
+        listOf("1", "Бурт №1", "22 × 7", "280", "1 т", "280"),
+        listOf("2", "Бурт №2", "14 × 6", "149", "1 т", "149"),
+        listOf("3", "Северный", "22 × 7", "280", "0,5 т", "140"),
+    )
+    Surface(
+        color = Color.White,
+        contentColor = ink,
+        shape = RoundedCornerShape(u * 4f),
+        shadowElevation = 16.dp,
+        modifier = modifier.aspectRatio(1f / 1.414f),
+    ) {
+        Column(Modifier.padding(horizontal = u * 20f, vertical = u * 18f)) {
+            Row(Modifier.line(0)) {
+                Text("БУРТ ${by.kucha.app.BuildConfig.VERSION_NAME}", fontSize = fs(6.5f), color = grey, letterSpacing = fs(0.9f), modifier = Modifier.weight(1f))
+                Text("12.12.2026 21:30", fontSize = fs(6.5f), color = grey)
+            }
+            Box(Modifier.padding(vertical = u * 5f).fillMaxWidth().height(u * 0.6f).background(rule).line(0))
+            Text("Расчёт массы буртов", fontSize = fs(16f), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = u * 6f).line(1))
+            Text("Бурт в 2 яруса · верхний ряд = (Д − 1) × (Ш − 1)", fontSize = fs(6.5f), color = grey, modifier = Modifier.line(2))
+            Spacer(Modifier.height(u * 10f))
+            Row(Modifier.line(3), horizontalArrangement = Arrangement.spacedBy(u * 6f)) {
+                listOf("Буртов" to "${(3 * count).roundToInt()}", "Контейнеров" to "${(709 * count).roundToInt()}", "Общая масса" to "${(569 * count).roundToInt()} т").forEach { (k, v) ->
+                    Column(
+                        Modifier.weight(1f).border(u * 0.6f, rule, RoundedCornerShape(u * 4f)).padding(horizontal = u * 6f, vertical = u * 5f)
+                    ) {
+                        Text(k, fontSize = fs(5.5f), color = grey, maxLines = 1)
+                        Text(v, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
+            }
+            Spacer(Modifier.height(u * 12f))
+            val weights = listOf(0.07f, 0.33f, 0.17f, 0.17f, 0.13f, 0.13f)
+            @Composable
+            fun cells(values: List<String>, color: Color, size: Float, boldLast: Boolean, modifier: Modifier) {
+                Row(modifier.fillMaxWidth().padding(vertical = u * 3.2f)) {
+                    values.forEachIndexed { i, v ->
+                        Text(
+                            v, fontSize = fs(size), color = if (i == 0) grey else color, maxLines = 1,
+                            fontWeight = if (boldLast && i == values.lastIndex) FontWeight.Bold else FontWeight.Normal,
+                            textAlign = if (i >= 2) TextAlign.End else TextAlign.Start,
+                            modifier = Modifier.weight(weights[i]),
+                        )
+                    }
+                }
+            }
+            cells(listOf("№", "Название", "Ряд", "Конт.", "Масса", "Итого"), grey, 5.5f, false, Modifier.line(4))
+            Box(Modifier.fillMaxWidth().height(u * 0.9f).background(ink).line(4))
+            rows.forEachIndexed { i, r ->
+                Box(Modifier.line(5 + i).background(if (i % 2 == 1) Color(0xFFF4F4F4) else Color.Transparent)) {
+                    cells(r, ink, 6.5f, true, Modifier)
+                }
+                Box(Modifier.fillMaxWidth().height(u * 0.5f).background(rule).line(5 + i))
+            }
+            Box(Modifier.fillMaxWidth().height(u * 0.9f).background(ink).line(8))
+            // Итоговая строка с «бегущей» подсветкой
+            Box(Modifier.line(8)) {
+                Box(
+                    Modifier.matchParentSize().graphicsLayer { alpha = if (sweep in 0.001f..0.999f) 1f else 0f }
+                        .background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                0f to Color.Transparent,
+                                (sweep - 0.15f).coerceIn(0f, 1f) to Color.Transparent,
+                                sweep.coerceIn(0f, 1f) to Color(0xFFFFE9A8),
+                                (sweep + 0.15f).coerceIn(0f, 1f) to Color.Transparent,
+                                1f to Color.Transparent,
+                            )
+                        )
+                )
+                cells(listOf("", "Итого", "", "709", "", "569"), ink, 7.5f, true, Modifier)
+            }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.fillMaxWidth().height(u * 0.6f).background(rule).line(9))
+            Text("Рассчитано в приложении «Бурт»", fontSize = fs(5.5f), color = grey, modifier = Modifier.padding(top = u * 4f).line(9))
+        }
     }
 }
 
@@ -983,7 +1288,7 @@ private fun ShareApp(icon: ImageVector, label: String, bg: Color, fg: Color, mod
 
 
 // ---------------------------------------------------------------------------------------------
-// 2. Плавающая панель «Очистить» / «Новый бурт»
+// Плавающая панель «Очистить» / «Новый бурт»
 // ---------------------------------------------------------------------------------------------
 
 @Composable
