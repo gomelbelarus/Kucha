@@ -45,6 +45,13 @@ jobs:
       - name: Rename APK
         run: cp app/build/outputs/apk/release/app-release.apk Burt-${{ github.ref_name }}.apk
 
+      # R8 обязан отработать: без mapping.txt релиз не публикуется
+      - name: R8 mapping
+        run: |
+          test -s app/build/outputs/mapping/release/mapping.txt
+          cp app/build/outputs/mapping/release/mapping.txt Burt-${{ github.ref_name }}-mapping.txt
+          echo "R8: $(grep -c ' -> ' Burt-${{ github.ref_name }}-mapping.txt) записей в mapping"
+
       - uses: actions/upload-artifact@v4
         with:
           name: Burt-apk
@@ -76,5 +83,6 @@ jobs:
           files: |
             Burt-*.apk
             Burt-*-source.zip
+            Burt-*-mapping.txt
           body_path: release-notes.md
           name: Бурт ${{ github.ref_name }}

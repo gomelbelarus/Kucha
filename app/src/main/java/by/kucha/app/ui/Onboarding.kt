@@ -88,6 +88,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.withStyle
+import by.kucha.app.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.filled.Add
 import by.kucha.app.ui.theme.Kc
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -96,7 +100,7 @@ import kotlin.math.roundToInt
 /** Показываем знакомство с функциями один раз — при первом запуске. */
 object Onboarding {
     private const val PREFS = "kucha_onboarding"
-    private const val KEY_DONE = "done_v1"
+    private const val KEY_DONE = "done_v2" // v2: обзор обновлён в 2.14 — покажем один раз и после обновления
 
     fun shouldShow(context: Context): Boolean =
         !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DONE, false)
@@ -118,6 +122,10 @@ private val slides = listOf(
         "Введите длину и ширину нижнего ряда — верхний ряд и масса бурта посчитаются сами. Масса контейнера: 0,5 т или 1 т.",
     ) { CalcDemo(it) },
     Slide(
+        "Панель «Очистить» и «Новый бурт»",
+        "Плавающая панель из матового стекла всегда под рукой. Подсветка перетекает к нажатой кнопке: «Новый бурт» добавляет расчёт, «Очистить» удаляет все бурты после подтверждения.",
+    ) { BarDemo(it) },
+    Slide(
         "Свайп — удалить",
         "Смахните карточку бурта в сторону, чтобы удалить её. Передумали — нажмите «Отменить» в уведомлении внизу.",
     ) { SwipeDemo(it) },
@@ -129,6 +137,14 @@ private val slides = listOf(
         "Поделиться расчётом",
         "Кнопка «Поделиться» отправит размеры, количество контейнеров и массу бурта в мессенджер, почту или заметки.",
     ) { ShareDemo(it) },
+    Slide(
+        "Плитка в шторке",
+        "Добавьте плитку «Бурт» в шторку — она покажет общий итог и откроет приложение одним нажатием. Пока приложение открыто, плитка подсвечена.",
+    ) { TileDemo(it) },
+    Slide(
+        "Обновления",
+        "Приложение само проверяет новые версии. В окне обновления — что изменилось, загрузка со скоростью и временем, установка одной кнопкой.",
+    ) { UpdateDemo(it) },
 )
 
 /** Знакомство с приложением: живые слайды с кнопкой «Далее». */
@@ -944,5 +960,309 @@ private fun ShareApp(icon: ImageVector, label: String, bg: Color, fg: Color, mod
         ) { Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp)) }
         Spacer(Modifier.height(4.dp))
         Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// 2. Плавающая панель «Очистить» / «Новый бурт»
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun BarDemo(active: Boolean) {
+    val t = loopMs(7600, active)
+    val tg = rememberTargets()
+    val scheme = MaterialTheme.colorScheme
+    val glass = rememberGlassBackdropState()
+
+    val dialog = back(seg(t, 1250f, 1600f)) * (1f - ease(seg(t, 2900f, 3150f)))
+    val selected = if (t in 1000f..3150f) 0 else 1
+    val added = back(seg(t, 4300f, 4800f))
+    val pulseKey = if (t >= 4150f) 1 else 0
+
+    Box(Modifier.fillMaxSize().demoRoot(tg)) {
+        Column(
+            Modifier.fillMaxSize().glassBackdropSource(glass).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Бурты", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
+            if (added > 0.01f) DemoCard(
+                "Бурт №3", "22 × 7 · 280 конт. · 1 т", "280 т", "3", 2,
+                Modifier.graphicsLayer {
+                    val sc = 0.8f + 0.2f * added
+                    scaleX = sc; scaleY = sc; alpha = added.coerceIn(0f, 1f)
+                },
+            )
+            DemoCard("Бурт №1", "22 × 7 · 280 конт. · 1 т", "280 т", "1", 0)
+            DemoCard("Бурт №2", "14 × 6 · 149 конт. · 1 т", "149 т", "2", 1)
+            DemoCard("Бурт №4", "10 × 5 · 86 конт. · 0,5 т", "43 т", "4", 0)
+        }
+
+        // Сама панель — настоящий компонент приложения
+        Box(Modifier.align(Alignment.BottomCenter).padding(14.dp)) {
+            GlassPillBar(
+                actions = listOf(
+                    GlassAction(Icons.Filled.Delete, "Очистить") {},
+                    GlassAction(Icons.Filled.Add, "Новый бурт") {},
+                ),
+                selected = selected,
+                backdrop = glass,
+                pulseKey = pulseKey,
+            )
+            Row(Modifier.fillMaxWidth().height(64.dp)) {
+                Box(Modifier.weight(1f).fillMaxHeight().target(tg, "clear"))
+                Box(Modifier.weight(1f).fillMaxHeight().target(tg, "add"))
+            }
+        }
+
+        // Вопрос «Очистить всё?»
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = dialog.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = 0.32f)))
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = scheme.surfaceContainerHigh,
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 26.dp)
+                .widthIn(max = 320.dp)
+                .graphicsLayer {
+                    val sc = 0.85f + 0.15f * dialog
+                    scaleX = sc; scaleY = sc; alpha = dialog.coerceIn(0f, 1f)
+                },
+        ) {
+            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Filled.Delete, contentDescription = null, tint = scheme.secondary)
+                Spacer(Modifier.height(10.dp))
+                Text("Очистить всё?", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(8.dp))
+                Text("Будут удалены все бурты (3).", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Text("Отмена", style = MaterialTheme.typography.labelLarge, color = scheme.primary, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.target(tg, "cancel").padding(10.dp))
+                    Text("Очистить", style = MaterialTheme.typography.labelLarge, color = scheme.primary, modifier = Modifier.padding(10.dp))
+                }
+            }
+        }
+
+        val pos = when {
+            t < 1000f -> lerp(tg["add"], tg["clear"], ease(seg(t, 300f, 850f)))
+            t < 2300f -> lerp(tg["clear"], tg["cancel"], ease(seg(t, 1800f, 2300f)))
+            t < 3300f -> tg["cancel"]
+            else -> lerp(tg["cancel"], tg["add"], ease(seg(t, 3300f, 3950f)))
+        }
+        val alpha = seg(t, 100f, 350f) * (1f - seg(t, 4600f, 4900f))
+        Finger(
+            pos, alpha,
+            pressed = press(t, 950f) + press(t, 2700f) + press(t, 4150f),
+            ring = ripple(t, 950f) + ripple(t, 2700f) + ripple(t, 4150f),
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 6. Плитка в шторке
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun TileDemo(active: Boolean) {
+    val t = loopMs(7000, active)
+    val tg = rememberTargets()
+    val scheme = MaterialTheme.colorScheme
+
+    val shade = ease(seg(t, 300f, 900f)) * (1f - ease(seg(t, 2300f, 2700f)))
+    val appOpen = ease(seg(t, 2400f, 2900f)) * (1f - ease(seg(t, 4800f, 5200f)))
+    val shade2 = ease(seg(t, 5300f, 5800f)) * (1f - ease(seg(t, 6600f, 6950f)))
+    val lit = t in 2100f..5300f // плитка подсвечена, пока приложение открыто
+    val shown = maxOf(shade, shade2)
+
+    BoxWithConstraints(Modifier.fillMaxSize().demoRoot(tg)) {
+        val h = with(LocalDensity.current) { maxHeight.toPx() }
+        // Рабочий стол
+        Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(scheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(R.drawable.ic_launcher_monochrome), null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(64.dp)) }
+            Spacer(Modifier.height(8.dp))
+            Text("Бурт", style = MaterialTheme.typography.labelLarge)
+        }
+        // Приложение открывается из плитки
+        Surface(
+            color = Kc.listBackground,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                val sc = 0.6f + 0.4f * appOpen
+                scaleX = sc; scaleY = sc; alpha = appOpen
+            },
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Бурт", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Surface(shape = RoundedCornerShape(28.dp), color = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(18.dp)) {
+                        Text("Всего в 2 буртах", style = MaterialTheme.typography.bodyMedium)
+                        Text("429 т", fontSize = 40.sp, fontWeight = FontWeight.SemiBold, lineHeight = 44.sp)
+                    }
+                }
+                DemoCard("Бурт №1", "22 × 7 · 280 конт. · 1 т", "280 т", "1", 0)
+                DemoCard("Бурт №2", "14 × 6 · 149 конт. · 1 т", "149 т", "2", 1)
+            }
+        }
+        // Шторка с плитками
+        Surface(
+            color = scheme.surfaceContainerHighest,
+            shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
+            shadowElevation = 8.dp,
+            modifier = Modifier.fillMaxWidth().graphicsLayer { translationY = -(1f - shown) * h * 0.7f; alpha = if (shown > 0.01f) 1f else 0f },
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Ярлыки приложений", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QsTile("Wi-Fi", "Дом", Icons.Filled.Done, on = true, modifier = Modifier.weight(1f))
+                    QsTile("Фонарик", "Выкл.", Icons.Filled.Edit, on = false, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QsTile("Бурт", "Всего 429 т", null, on = lit, modifier = Modifier.weight(1f).target(tg, "tile"))
+                    QsTile("Не беспокоить", "Выкл.", Icons.Filled.Person, on = false, modifier = Modifier.weight(1f))
+                }
+                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(scheme.outline))
+            }
+        }
+
+        val pos = tg["tile"]
+        val alpha = seg(t, 1100f, 1350f) * (1f - seg(t, 2300f, 2500f))
+        Finger(pos, alpha, pressed = press(t, 1900f), ring = ripple(t, 1900f))
+    }
+}
+
+@Composable
+private fun QsTile(label: String, sub: String, icon: ImageVector?, on: Boolean, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val bg by androidx.compose.animation.animateColorAsState(if (on) scheme.primary else scheme.surfaceContainer, label = "qs")
+    val fg by androidx.compose.animation.animateColorAsState(if (on) scheme.onPrimary else scheme.onSurface, label = "qsfg")
+    Row(
+        modifier.height(60.dp).clip(RoundedCornerShape(30.dp)).background(bg).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
+        else Icon(painterResource(R.drawable.ic_tile), null, tint = fg, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(label, color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(sub, color = fg.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 7. Обновления
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun UpdateDemo(active: Boolean) {
+    val t = loopMs(9000, active)
+    val tg = rememberTargets()
+    val scheme = MaterialTheme.colorScheme
+
+    val sheet = easeOut(seg(t, 300f, 800f)) * (1f - ease(seg(t, 8300f, 8700f)))
+    val phase = when {
+        t < 3600f -> 0 // доступно
+        t < 6400f -> 1 // загрузка
+        else -> 2 // загружено
+    }
+    val heading = "ДОСТУПНО ОБНОВЛЕНИЕ"
+    val reveal = seg(t, 800f, 2600f) * 1800f
+    val progress = ease(seg(t, 3800f, 6200f))
+
+    BoxWithConstraints(Modifier.fillMaxSize().demoRoot(tg)) {
+        val h = with(LocalDensity.current) { maxHeight.toPx() }
+        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Бурты", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
+            DemoCard("Бурт №1", "22 × 7 · 280 конт. · 1 т", "280 т", "1", 0)
+            DemoCard("Бурт №2", "14 × 6 · 149 конт. · 1 т", "149 т", "2", 1)
+        }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = sheet }.background(Color.Black.copy(alpha = 0.32f)))
+        Surface(
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = scheme.surfaceContainerLow,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .graphicsLayer { translationY = (1f - sheet) * h },
+        ) {
+            Column(
+                Modifier.padding(horizontal = 18.dp, vertical = 12.dp).animateContentSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.size(width = 32.dp, height = 4.dp).clip(CircleShape).background(scheme.outline))
+                when (phase) {
+                    0 -> {
+                        Surface(shape = RoundedCornerShape(16.dp), color = scheme.surfaceContainerHighest) {
+                            Icon(painterResource(R.drawable.ic_launcher_monochrome), null, tint = scheme.onSurface, modifier = Modifier.size(44.dp))
+                        }
+                        Text(
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                heading.forEachIndexed { i, ch ->
+                                    val start = i.toFloat() / (heading.length - 1) * 1400f
+                                    val a = ((reveal - start) / 400f).coerceIn(0f, 1f)
+                                    withStyle(androidx.compose.ui.text.SpanStyle(color = scheme.onSurface.copy(alpha = a))) { append(ch) }
+                                }
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Surface(shape = RoundedCornerShape(22.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("УСТАНОВЛЕНО", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                                    Text("2.14", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+                                }
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("НОВОЕ", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                                    Text("2.15", style = MaterialTheme.typography.titleMedium)
+                                }
+                            }
+                        }
+                        Text("ИЗМЕНЕНИЯ В НОВОЙ ВЕРСИИ:", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                        Surface(shape = RoundedCornerShape(16.dp), color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                            Text("- Исправление ошибок", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
+                        }
+                        Surface(
+                            shape = CircleShape, color = scheme.primary, contentColor = scheme.onPrimary,
+                            modifier = Modifier.fillMaxWidth().height(48.dp).target(tg, "update"),
+                        ) { Box(contentAlignment = Alignment.Center) { Text("Обновить", style = MaterialTheme.typography.titleSmall) } }
+                    }
+                    1 -> {
+                        Text("ЗАГРУЗКА ОБНОВЛЕНИЯ…", style = MaterialTheme.typography.titleLarge)
+                        Text("Бурт 2.15", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        Surface(shape = RoundedCornerShape(22.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text("${"%.1f".format(2.7f * progress)} МБ из 2,7 МБ", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                    Text("${(progress * 100).toInt()} %", style = MaterialTheme.typography.titleLarge, color = scheme.primary)
+                                }
+                                androidx.compose.material3.LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                                Text("1,2 МБ/с · Осталось ${(3 - (progress * 3).toInt()).coerceAtLeast(1)} с", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                            }
+                        }
+                        Surface(shape = CircleShape, color = Color.Transparent, border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outline),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Text("Отмена", color = scheme.primary, style = MaterialTheme.typography.titleSmall) }
+                        }
+                    }
+                    else -> {
+                        Text("ОБНОВЛЕНИЕ ЗАГРУЖЕНО", style = MaterialTheme.typography.titleLarge)
+                        Text("Бурт 2.15", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        Surface(
+                            shape = CircleShape, color = scheme.primary, contentColor = scheme.onPrimary,
+                            modifier = Modifier.fillMaxWidth().height(48.dp).target(tg, "install"),
+                        ) { Box(contentAlignment = Alignment.Center) { Text("Установить", style = MaterialTheme.typography.titleSmall) } }
+                    }
+                }
+            }
+        }
+        val pos = if (t < 5000f) tg["update"] else tg["install"]
+        val alpha = seg(t, 2600f, 2850f) * (1f - seg(t, 3600f, 3800f)) + seg(t, 6900f, 7150f) * (1f - seg(t, 7900f, 8100f))
+        Finger(pos, alpha, pressed = press(t, 3400f) + press(t, 7600f), ring = ripple(t, 3400f) + ripple(t, 7600f))
     }
 }
