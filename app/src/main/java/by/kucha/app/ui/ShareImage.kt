@@ -169,7 +169,7 @@ fun renderPileImage(pile: Pile, scheme: ColorScheme): Bitmap {
     }
 
     // Подвал
-    text("Верхний ряд считается автоматически: (длина − 1) × (ширина − 1)", W / 2f, 2040f,
+    text("Верхний ряд — автоматически: (длина − 1) × (ширина − 1)", W / 2f, 2040f,
         paint(34f, Color(dim).copy(alpha = 0.8f).toArgb(), regular, Paint.Align.CENTER))
     val footer = RectF(W / 2f - 330f, 2140f, W / 2f + 330f, 2240f)
     c.drawRoundRect(footer, 50f, 50f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
