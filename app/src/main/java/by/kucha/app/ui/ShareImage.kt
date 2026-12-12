@@ -35,8 +35,8 @@ private const val W = 1080
 private const val H = 2340
 
 /**
- * «Поделиться» картинкой: рисует все бурты (название и количество) в PNG 1080 × 2340
- * в цветах текущей темы (Material You) и открывает системное окно «Поделиться».
+ * «Поделиться» картинкой: рисует все бурты (название и количество) на белом листе A4
+ * (PNG 1654 × 2339, 200 dpi) и открывает системное окно «Поделиться».
  */
 suspend fun shareAllPilesImage(context: Context, piles: List<Pile>, scheme: ColorScheme) {
     val file = runCatching {
@@ -67,143 +67,130 @@ suspend fun shareAllPilesImage(context: Context, piles: List<Pile>, scheme: Colo
     context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
 }
 
+/** Лист A4 при 200 dpi: 1654 × 2339 px. */
+private const val A4_W = 1654
+private const val A4_H = 2339
+
 /**
- * Картинка со всеми буртами. Пилюли с контуром — как в приложении.
- * Если буртов много, строки ужимаются; не поместившиеся сводятся в строку «и ещё N».
+ * Картинка со всеми буртами в виде листа бумаги A4: белый фон, чёрный текст, таблица.
+ * Вверху слева мелко — название и версия приложения. Если буртов много, строки таблицы
+ * ужимаются; не поместившиеся сводятся в строку «… и ещё N».
  */
-fun renderAllPilesImage(piles: List<Pile>, scheme: ColorScheme): Bitmap {
-    val dark = scheme.surface.luminance() < 0.5f
-    val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+fun renderAllPilesImage(piles: List<Pile>, @Suppress("UNUSED_PARAMETER") scheme: ColorScheme): Bitmap {
+    val bmp = Bitmap.createBitmap(A4_W, A4_H, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
+    c.drawColor(android.graphics.Color.WHITE)
 
-    val bgTop = (if (dark) scheme.surfaceContainer else scheme.surfaceContainerHigh).toArgb()
-    val bgBottom = (if (dark) scheme.surface else scheme.surfaceContainerLow).toArgb()
-    val onSurface = scheme.onSurface.toArgb()
-    val dim = scheme.onSurfaceVariant.toArgb()
-    val primary = scheme.primary.toArgb()
-    val card = (if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest).toArgb()
-    val outline = (if (dark) scheme.outlineVariant else scheme.outline.copy(alpha = 0.45f)).toArgb()
-    val heroBg = (if (dark) scheme.tertiaryContainer else scheme.tertiary).toArgb()
-    val heroFg = if (dark) scheme.onTertiaryContainer else scheme.onTertiary
-    val badgeBg = scheme.primaryContainer.toArgb()
-    val badgeFg = scheme.onPrimaryContainer.toArgb()
-
-    // Фон и мягкое пятно цвета темы
-    c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply {
-        shader = LinearGradient(0f, 0f, 0f, H.toFloat(), bgTop, bgBottom, Shader.TileMode.CLAMP)
-    })
-    c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = android.graphics.RadialGradient(
-            W * 0.85f, 260f, 700f,
-            scheme.primary.copy(alpha = 0.16f).toArgb(), android.graphics.Color.TRANSPARENT, Shader.TileMode.CLAMP,
-        )
-    })
+    val ink = 0xFF1A1A1A.toInt()
+    val grey = 0xFF6B6B6B.toInt()
+    val rule = 0xFFD0D0D0.toInt()
+    val zebra = 0xFFF6F6F6.toInt()
 
     val regular = Typeface.create("sans-serif", Typeface.NORMAL)
     val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     val bold = Typeface.create(Typeface.DEFAULT, 700, false)
-    val black = Typeface.create(Typeface.DEFAULT, 900, false)
 
-    fun paint(size: Float, color: Int, face: Typeface = regular, align: Paint.Align = Paint.Align.LEFT) =
+    fun paint(size: Float, color: Int = ink, face: Typeface = regular, align: Paint.Align = Paint.Align.LEFT) =
         TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; this.color = color; typeface = face; textAlign = align }
-
-    fun text(s: String, x: Float, y: Float, p: TextPaint, maxWidth: Float = W - 2 * 80f) {
+    fun line(y: Float, color: Int = rule, width: Float = 2f, x0: Float = 120f, x1: Float = A4_W - 120f) =
+        c.drawLine(x0, y, x1, y, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; strokeWidth = width })
+    fun text(s: String, x: Float, y: Float, p: TextPaint, maxWidth: Float = A4_W - 240f) =
         c.drawText(TextUtils.ellipsize(s, p, maxWidth, TextUtils.TruncateAt.END).toString(), x, y, p)
-    }
 
-    val m = 72f
+    val left = 120f
+    val right = A4_W - 120f
+    val now = Date()
+    val ru = Locale.forLanguageTag("ru")
 
-    // Слева вверху маленькими буквами — название и версия приложения
-    text("БУРТ ${BuildConfig.VERSION_NAME}", m, 130f, paint(32f, dim, medium).apply { letterSpacing = 0.14f })
-    text("Бурты", m, 260f, paint(96f, onSurface, bold))
-    val date = SimpleDateFormat("d MMMM yyyy, HH:mm", Locale.forLanguageTag("ru")).format(Date())
-    text("Расчёт массы · $date", m, 332f, paint(40f, dim))
+    // Колонтитул: слева мелко — название и версия приложения, справа — дата
+    text("БУРТ ${BuildConfig.VERSION_NAME}", left, 150f, paint(30f, grey, medium).apply { letterSpacing = 0.14f })
+    c.drawText(SimpleDateFormat("dd.MM.yyyy HH:mm", ru).format(now), right, 150f, paint(30f, grey, regular, Paint.Align.RIGHT))
+    line(190f)
 
-    // Пилюля «Всего»
+    // Заголовок
+    text("Расчёт массы буртов", left, 320f, paint(76f, ink, bold))
+    text("Бурт в 2 яруса: нижний ряд — длина × ширина, верхний — (длина − 1) × (ширина − 1)", left, 386f, paint(32f, grey))
+
+    // Итоги — три рамки
     val totalTons = piles.sumOf { it.totalTons }
     val totalContainers = piles.sumOf { it.totalContainers }
-    val hero = RectF(m - 12f, 400f, W - m + 12f, 800f)
-    val hr = hero.height() / 2f
-    c.drawRoundRect(hero, hr, hr, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = heroBg })
-    c.drawRoundRect(hero, hr, hr, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 4f; color = heroFg.copy(alpha = 0.45f).toArgb()
-    })
-    val hx = hero.left + 140f
-    val heroTitle = if (piles.isEmpty()) "Всего" else "Всего в ${piles.size} ${plural(piles.size.toLong(), "бурте", "буртах", "буртах")}"
-    text(heroTitle, hx, 530f, paint(46f, heroFg.toArgb(), medium), hero.width() - 280f)
-    val value = fmt(totalTons)
-    val valuePaint = shrinkToFit(value, paint(170f, heroFg.toArgb(), black), hero.width() - 280f - 110f)
-    c.drawText(value, hx, 690f, valuePaint)
-    c.drawText(" т", hx + valuePaint.measureText(value), 690f, paint(72f, heroFg.toArgb(), bold))
-    text(containersLabel(totalContainers), hx, 752f, paint(42f, heroFg.copy(alpha = 0.85f).toArgb()), hero.width() - 280f)
+    val boxes = listOf(
+        "Буртов" to fmt(piles.size.toLong()),
+        "Контейнеров" to fmt(totalContainers),
+        "Общая масса" to "${fmt(totalTons)} т",
+    )
+    val boxGap = 30f
+    val boxW = (right - left - boxGap * 2) / 3f
+    val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = rule }
+    boxes.forEachIndexed { i, (label, value) ->
+        val x = left + i * (boxW + boxGap)
+        val r = RectF(x, 450f, x + boxW, 640f)
+        c.drawRoundRect(r, 20f, 20f, frame)
+        text(label, x + 36f, 518f, paint(30f, grey, medium), boxW - 72f)
+        val vp = shrinkToFit(value, paint(64f, ink, bold), boxW - 72f)
+        c.drawText(value, x + 36f, 600f, vp)
+    }
 
-    // Строки-пилюли со всеми буртами
-    val listTop = 860f
-    val listBottom = 2120f
-    val avail = listBottom - listTop
-    val baseRow = 200f
-    val baseGap = 36f
-    val minScale = 0.45f
-    val scale = if (piles.isEmpty()) 1f else (avail / (piles.size * (baseRow + baseGap) - baseGap)).coerceIn(minScale, 1f)
-    val rowH = baseRow * scale
-    val gap = baseGap * scale
-    val fitCount = ((avail + gap) / (rowH + gap)).toInt()
+    // Таблица
+    val colNo = left
+    val colName = left + 90f
+    val colSizeR = 960f      // правый край «Размер»
+    val colCountR = 1180f    // правый край «Контейнеров»
+    val colMassR = 1360f     // правый край «Масса конт.»
+    val colTonsR = right     // правый край «Итого»
+    val headY = 730f
+    val hp = paint(28f, grey, medium)
+    val hpr = paint(28f, grey, medium, Paint.Align.RIGHT)
+    c.drawText("№", colNo, headY, hp)
+    c.drawText("Название", colName, headY, hp)
+    c.drawText("Нижний ряд", colSizeR, headY, hpr)
+    c.drawText("Контейнеров", colCountR, headY, hpr)
+    c.drawText("Масса конт.", colMassR, headY, hpr)
+    c.drawText("Итого, т", colTonsR, headY, hpr)
+    line(756f, ink, 3f)
+
+    val rowsTop = 756f
+    val rowsBottom = 2060f
+    val avail = rowsBottom - rowsTop
+    val rowH = if (piles.isEmpty()) 72f else (avail / piles.size).coerceIn(44f, 76f)
+    val fitCount = (avail / rowH).toInt()
     val overflow = piles.size > fitCount
     val shown = if (overflow) piles.take((fitCount - 1).coerceAtLeast(0)) else piles
+    val ts = 16f + rowH * 0.19f
+    val zebraPaint = Paint().apply { color = zebra }
 
-    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = card }
-    val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f; color = outline }
-    val badge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = badgeBg }
-    var top = listTop
-    fun row(badgeText: String?, title: String, sub: String, valueText: String) {
-        val rect = RectF(m - 12f, top, W - m + 12f, top + rowH)
-        c.drawRoundRect(rect, rowH / 2f, rowH / 2f, fill)
-        c.drawRoundRect(rect, rowH / 2f, rowH / 2f, stroke)
-        val cy = rect.centerY()
-        val br = 52f * scale
-        val cx = rect.left + rowH / 2f + 10f * scale
-        var textX = rect.left + 70f * scale
-        if (badgeText != null) {
-            c.drawCircle(cx, cy, br, badge)
-            c.drawText(badgeText, cx, cy + 18f * scale, paint(46f * scale, badgeFg, bold, Paint.Align.CENTER))
-            textX = cx + br + 44f * scale
-        }
-        val vp = paint(64f * scale, primary, bold, Paint.Align.RIGHT)
-        val right = rect.right - 50f - 40f * scale
-        val maxText = right - vp.measureText(valueText) - 30f - textX
-        if (scale >= 0.62f) {
-            text(title, textX, cy - 8f * scale, paint(48f * scale, onSurface, medium), maxText)
-            text(sub, textX, cy + 50f * scale, paint(38f * scale, dim), maxText)
-        } else {
-            // Тесно — одна строка: название · размеры
-            text("$title  ·  $sub", textX, cy + 22f * scale, paint(48f * scale * 1.35f, onSurface, medium), maxText)
-        }
-        c.drawText(valueText, right, cy + 22f * scale, vp)
-        top += rowH + gap
-    }
-    if (piles.isEmpty()) {
-        text("БУРТОВ ПОКА НЕТ", W / 2f, listTop + 160f, paint(52f, onSurface, medium, Paint.Align.CENTER))
+    var y = rowsTop
+    fun row(no: String, name: String, size: String, count: String, mass: String, tons: String, index: Int, face: Typeface = regular) {
+        if (index % 2 == 1) c.drawRect(left, y, right, y + rowH, zebraPaint)
+        val base = y + rowH / 2f + ts * 0.36f
+        c.drawText(no, colNo + 6f, base, paint(ts, grey, face))
+        text(name, colName, base, paint(ts, ink, face), colSizeR - 200f - colName)
+        c.drawText(size, colSizeR, base, paint(ts, ink, face, Paint.Align.RIGHT))
+        c.drawText(count, colCountR, base, paint(ts, ink, face, Paint.Align.RIGHT))
+        c.drawText(mass, colMassR, base, paint(ts, ink, face, Paint.Align.RIGHT))
+        c.drawText(tons, colTonsR, base, paint(ts, ink, bold, Paint.Align.RIGHT))
+        y += rowH
+        line(y)
     }
     shown.forEachIndexed { i, p ->
-        row(
-            badgeText = "${i + 1}",
-            title = p.name,
-            sub = "${fmt(p.lengthValue)} × ${fmt(p.widthValue)} · ${fmt(p.totalContainers)} конт. · ${fmt(p.mass)} т",
-            valueText = "${fmt(p.totalTons)} т",
-        )
+        row("${i + 1}", p.name, "${fmt(p.lengthValue)} × ${fmt(p.widthValue)}", fmt(p.totalContainers), "${fmt(p.mass)} т", fmt(p.totalTons), i)
     }
     if (overflow) {
         val rest = piles.drop(shown.size)
-        val n = rest.size.toLong()
-        row(null, "И ещё ${rest.size} ${plural(n, "бурт", "бурта", "буртов")}", containersLabel(rest.sumOf { it.totalContainers }), "${fmt(rest.sumOf { it.totalTons })} т")
+        row("…", "и ещё ${rest.size} ${plural(rest.size.toLong(), "бурт", "бурта", "буртов")}", "", fmt(rest.sumOf { it.totalContainers }), "", fmt(rest.sumOf { it.totalTons }), shown.size)
     }
 
-    // Подвал
-    val footer = RectF(W / 2f - 330f, 2170f, W / 2f + 330f, 2270f)
-    c.drawRoundRect(footer, 50f, 50f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 3f; color = outline
-    })
-    c.drawText("Рассчитано в приложении «Бурт»", W / 2f, footer.centerY() + 13f, paint(36f, dim, medium, Paint.Align.CENTER))
+    // Итоговая строка
+    line(y, ink, 3f)
+    val totalBase = y + 64f
+    c.drawText("Итого", colName, totalBase, paint(34f, ink, bold))
+    c.drawText(fmt(totalContainers), colCountR, totalBase, paint(34f, ink, bold, Paint.Align.RIGHT))
+    c.drawText(fmt(totalTons), colTonsR, totalBase, paint(34f, ink, bold, Paint.Align.RIGHT))
+
+    // Нижний колонтитул
+    line(A4_H - 150f)
+    text("Рассчитано в приложении «Бурт» · ${SimpleDateFormat("d MMMM yyyy, HH:mm", ru).format(now)}", left, A4_H - 100f, paint(28f, grey))
+    c.drawText("лист 1", right, A4_H - 100f, paint(28f, grey, regular, Paint.Align.RIGHT))
     return bmp
 }
 

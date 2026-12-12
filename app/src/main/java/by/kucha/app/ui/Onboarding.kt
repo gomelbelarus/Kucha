@@ -139,7 +139,7 @@ private val slides = listOf(
     ) { RenameDemo(it) },
     Slide(
         "Поделиться расчётом",
-        "Кнопка «Поделиться» рядом с настройками отправит картинку PNG (1080 × 2340) со всеми буртами — названия, размеры и массу — в мессенджер, почту или заметки.",
+        "Кнопка «Поделиться» рядом с настройками отправит картинку PNG — белый лист A4 с таблицей всех буртов: названия, размеры, контейнеры и масса — в мессенджер, почту или заметки.",
     ) { ShareDemo(it) },
     Slide(
         "Плитка в шторке",
@@ -912,7 +912,7 @@ private fun ShareDemo(active: Boolean) {
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text("Бурты.png", style = MaterialTheme.typography.labelLarge)
-                            Text("Картинка PNG · 1080 × 2340", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                            Text("Лист A4 · PNG", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1420,33 +1420,41 @@ private fun DemoChoice(title: String, sub: String, selected: Boolean, modifier: 
 }
 
 
-/** Миниатюра картинки «Поделиться» (1080 × 2340): версия, заголовок, пилюля итога, пилюли буртов. */
+/** Миниатюра картинки «Поделиться»: белый лист A4 — заголовок, три рамки итогов, таблица буртов. */
 @Composable
 private fun MiniShareImage(modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = !Kc.light
-    androidx.compose.foundation.Canvas(modifier.aspectRatio(1080f / 2340f).clip(RoundedCornerShape(6.dp))) {
-        val w = size.width
-        val u = w / 1080f
-        fun rr(color: Color, x: Float, y: Float, rw: Float, rh: Float, r: Float, stroke: Boolean = false) = drawRoundRect(
-            color, Offset(x * u, y * u), androidx.compose.ui.geometry.Size(rw * u, rh * u), androidx.compose.ui.geometry.CornerRadius(r * u),
-            style = if (stroke) androidx.compose.ui.graphics.drawscope.Stroke(3 * u) else androidx.compose.ui.graphics.drawscope.Fill,
+    androidx.compose.foundation.Canvas(modifier.aspectRatio(1654f / 2339f).clip(RoundedCornerShape(4.dp))) {
+        val u = size.width / 1654f
+        val ink = Color(0xFF1A1A1A)
+        val grey = Color(0xFF9A9A9A)
+        val rule = Color(0xFFD0D0D0)
+        fun bar(color: Color, x: Float, y: Float, w: Float, h: Float) = drawRoundRect(
+            color, Offset(x * u, y * u), androidx.compose.ui.geometry.Size(w * u, h * u), androidx.compose.ui.geometry.CornerRadius(h * u / 2),
         )
-        drawRect(if (dark) scheme.surfaceContainer else scheme.surfaceContainerHigh)
-        rr(scheme.onSurfaceVariant.copy(alpha = 0.6f), 72f, 105f, 200f, 28f, 14f)
-        rr(scheme.onSurface.copy(alpha = 0.85f), 72f, 190f, 330f, 76f, 22f)
-        rr(scheme.onSurfaceVariant.copy(alpha = 0.5f), 72f, 300f, 640f, 34f, 17f)
-        val heroColor = if (dark) scheme.tertiaryContainer else scheme.tertiary
-        val heroFg = if (dark) scheme.onTertiaryContainer else scheme.onTertiary
-        rr(heroColor, 60f, 400f, 960f, 400f, 200f)
-        rr(heroFg, 200f, 560f, 360f, 140f, 30f)
-        repeat(4) { i ->
-            val top = 860f + i * 236f
-            rr(if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest, 60f, top, 960f, 200f, 100f)
-            rr(scheme.outlineVariant, 60f, top, 960f, 200f, 100f, stroke = true)
-            drawCircle(scheme.primaryContainer, 52 * u, Offset(170 * u, (top + 100) * u))
-            rr(scheme.onSurface.copy(alpha = 0.6f), 266f, top + 60f, 300f, 36f, 18f)
-            rr(scheme.primary, 780f, top + 70f, 150f, 60f, 30f)
+        fun hline(y: Float, color: Color = rule, w: Float = 3f) = drawLine(color, Offset(120 * u, y * u), Offset(1534 * u, y * u), strokeWidth = w * u)
+        drawRect(Color.White)
+        bar(grey, 120f, 125f, 180f, 28f)
+        hline(190f)
+        bar(ink, 120f, 250f, 820f, 76f)
+        bar(grey, 120f, 360f, 1100f, 30f)
+        repeat(3) { i ->
+            val x = 120f + i * 481f
+            drawRoundRect(rule, Offset(x * u, 450 * u), androidx.compose.ui.geometry.Size(451 * u, 190 * u), androidx.compose.ui.geometry.CornerRadius(20 * u), style = androidx.compose.ui.graphics.drawscope.Stroke(3 * u))
+            bar(ink, x + 36f, 550f, 200f, 56f)
         }
+        hline(756f, ink, 4f)
+        repeat(6) { i ->
+            val y = 756f + i * 76f
+            if (i % 2 == 1) drawRect(Color(0xFFF3F3F3), Offset(120 * u, y * u), androidx.compose.ui.geometry.Size(1414 * u, 76 * u))
+            bar(ink.copy(alpha = 0.7f), 210f, y + 26f, 300f, 24f)
+            bar(ink.copy(alpha = 0.7f), 840f, y + 26f, 120f, 24f)
+            bar(ink, 1414f, y + 26f, 120f, 24f)
+            hline(y + 76f)
+        }
+        hline(756f + 6 * 76f, ink, 4f)
+        bar(ink, 210f, 1260f, 200f, 34f)
+        bar(ink, 1374f, 1260f, 160f, 34f)
+        hline(2189f)
+        bar(grey, 120f, 2220f, 700f, 26f)
     }
 }
