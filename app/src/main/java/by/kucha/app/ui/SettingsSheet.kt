@@ -352,7 +352,7 @@ private fun ThemeSample(background: Color, foreground: Color, modifier: Modifier
 @Composable
 private fun WeatherChoices(enabled: Boolean, onSelect: (Boolean) -> Unit) {
     Text(
-        "Ненавязчивые анимации и оттенки интерфейса по текущей погоде в Гомеле: снег, дождь, солнце и облака. " +
+        "Ненавязчивые анимации и оттенки интерфейса по текущей погоде: снег, дождь, солнце и облака. " +
             "Погода обновляется автоматически; если данные устарели, эффекты приостанавливаются.",
         modifier = Modifier.padding(horizontal = 16.dp),
         style = MaterialTheme.typography.bodyMedium,
