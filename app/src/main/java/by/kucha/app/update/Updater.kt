@@ -138,14 +138,48 @@ object Updater {
         out
     }
 
-    /** Устанавливает APK через PackageInstaller. Система может попросить подтверждение. */
-    suspend fun install(context: Context, apk: File) = withContext(Dispatchers.IO) {
+    /** Скачанное обновление (его готовит UpdateController). */
+    fun downloadedApk(context: Context): File = File(File(context.cacheDir, "updates"), "Burt.apk")
+
+    /** Xiaomi / Redmi / POCO (MIUI, HyperOS). */
+    val isXiaomiFamily: Boolean
+        get() = listOf(Build.MANUFACTURER, Build.BRAND).any {
+            val v = it.orEmpty().lowercase()
+            "xiaomi" in v || "redmi" in v || "poco" in v
+        }
+
+    private fun prefs(context: Context) = context.getSharedPreferences("kucha_update", Context.MODE_PRIVATE)
+
+    /** Прошивка уже отказала в «тихой» установке (запоминаем до обновления системы). */
+    fun silentRefused(context: Context): Boolean =
+        prefs(context).getString("silent_refused_fp", null) == Build.FINGERPRINT
+
+    fun markSilentRefused(context: Context) {
+        prefs(context).edit().putString("silent_refused_fp", Build.FINGERPRINT).apply()
+    }
+
+    /** Можно ли просить установку без подтверждения. HyperOS/MIUI такие сессии обрывает: «Permission denied». */
+    private fun canInstallSilently(context: Context): Boolean =
+        Build.VERSION.SDK_INT >= 31 && !isXiaomiFamily && !silentRefused(context)
+
+    const val EXTRA_ATTEMPT = "by.kucha.app.update.ATTEMPT"
+
+    /**
+     * Устанавливает APK через PackageInstaller.
+     *  - attempt 0: без лишних диалогов, если прошивка это позволяет;
+     *  - attempt 1: с системным окном подтверждения «Установить» (так работает на Xiaomi).
+     * Если и это не удалось, InstallReceiver откроет системный установщик ([openSystemInstaller]).
+     */
+    suspend fun install(context: Context, apk: File, attempt: Int = 0) = withContext(Dispatchers.IO) {
         val installer = context.packageManager.packageInstaller
+        val silent = attempt == 0 && canInstallSilently(context)
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
             if (Build.VERSION.SDK_INT >= 31) {
-                // Если приложение уже обновлялось само, следующие обновления пройдут без лишних диалогов
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                setRequireUserAction(
+                    if (silent) PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
+                    else PackageInstaller.SessionParams.USER_ACTION_REQUIRED
+                )
             }
         }
         val sessionId = installer.createSession(params)
@@ -155,11 +189,22 @@ object Updater {
                 session.fsync(out)
             }
             val intent = Intent(context, InstallReceiver::class.java)
+                .putExtra(EXTRA_ATTEMPT, if (silent) 0 else 1)
             val pending = PendingIntent.getBroadcast(
                 context, sessionId, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
             )
             session.commit(pending.intentSender)
         }
+    }
+
+    /** Запасной путь: отдать APK системному установщику (на Xiaomi — com.miui.packageinstaller). */
+    fun openSystemInstaller(context: Context, apk: File) {
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.share", apk)
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        )
     }
 }

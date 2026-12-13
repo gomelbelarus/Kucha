@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Картинки «Поделиться» (PNG с расчётом бурта) -->
+<!-- Картинки «Поделиться» (PNG с расчётом бурта) и скачанное обновление для системного установщика -->
 <paths>
     <cache-path name="share" path="share/" />
+    <cache-path name="updates" path="updates/" />
 </paths>
