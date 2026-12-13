@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Снимает актуальные скриншоты «Бурта» в эмуляторе (запускается из .github/workflows/screenshots.yml)
+set -x
+PKG=by.kucha.app
+OUT=shots; mkdir -p $OUT
+D=tools/screenshots
+APK=app/build/outputs/apk/debug/app-debug.apk
+
+adb install -r $APK
+adb shell cmd uimode night yes
+adb shell settings put global sysui_demo_allowed 1
+adb shell am broadcast -a com.android.systemui.demo -e command enter
+adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1042
+adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
+adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4
+adb shell am broadcast -a com.android.systemui.demo -e command network -e mobile show -e datatype 4g -e level 4
+adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 0
+
+seed() {
+  adb shell am force-stop $PKG
+  adb push $D/kucha.xml /data/local/tmp/kucha.xml
+  adb push $D/$1 /data/local/tmp/kucha_onboarding.xml
+  adb shell chmod 644 /data/local/tmp/kucha.xml /data/local/tmp/kucha_onboarding.xml
+  adb shell run-as $PKG mkdir -p shared_prefs
+  adb shell run-as $PKG cp /data/local/tmp/kucha.xml shared_prefs/kucha.xml
+  adb shell run-as $PKG cp /data/local/tmp/kucha_onboarding.xml shared_prefs/kucha_onboarding.xml
+}
+shot() { sleep ${2:-2}; adb exec-out screencap -p > $OUT/$1.png; }
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml $OUT/ui-$1.xml >/dev/null 2>&1; }
+# tap_node <имя дампа> <text|content-desc> <значение>
+tap_node() {
+  dump "$1"
+  xy=$(python3 $D/find.py "$OUT/ui-$1.xml" "$2" "$3")
+  echo "tap $3 -> $xy"
+  [ -n "$xy" ] && adb shell input tap $xy
+}
+
+# 1. Знакомство (Highlight): 3 экрана
+seed onboarding_new.xml
+adb shell am start -W -n $PKG/.MainActivity
+shot onboarding1 5
+tap_node ob1 text "Далее"; shot onboarding2 6
+tap_node ob2 text "Далее"; shot onboarding3 5
+
+# 2. Главный экран
+seed kucha_onboarding.xml
+adb shell am start -W -n $PKG/.MainActivity
+shot home 10
+dump home
+
+# 3. Бурт
+tap_node home text "Бурт №1"; shot pile 3
+dump pile
+
+# 4. Ввод с клавиатурой
+tap_node pile text "22"; shot keyboard 3
+adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
+
+# 5. Поделиться
+tap_node home2 content-desc "Поделиться всеми буртами"; shot share 5
+adb shell run-as $PKG ls cache/share
+f=$(adb shell run-as $PKG ls cache/share | tr -d '\r' | tail -1)
+[ -n "$f" ] && adb exec-out run-as $PKG cat "cache/share/$f" > $OUT/share-a4.png
+adb shell input keyevent 4; sleep 2
+
+# 6. Ландшафт
+adb shell settings put system user_rotation 1
+sleep 4
+shot land0 3
+tap_node land text "Бурт №1"; shot land 3
+
+# Светлая тема (на всякий случай)
+adb shell settings put system user_rotation 0
+adb shell cmd uimode night no
+sleep 4; shot home-light 4
+ls -la $OUT

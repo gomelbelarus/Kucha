@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="piles2">[{&quot;id&quot;: 3, &quot;name&quot;: &quot;Северный&quot;, &quot;l&quot;: &quot;15&quot;, &quot;w&quot;: &quot;10&quot;, &quot;m&quot;: 0.5, &quot;createdAt&quot;: 1765540000000, &quot;updatedAt&quot;: 1765540000000}, {&quot;id&quot;: 2, &quot;name&quot;: &quot;Бурт №2&quot;, &quot;l&quot;: &quot;20&quot;, &quot;w&quot;: &quot;7&quot;, &quot;m&quot;: 1.0, &quot;createdAt&quot;: 1765530000000, &quot;updatedAt&quot;: 1765530000000}, {&quot;id&quot;: 1, &quot;name&quot;: &quot;Бурт №1&quot;, &quot;l&quot;: &quot;22&quot;, &quot;w&quot;: &quot;7&quot;, &quot;m&quot;: 1.0, &quot;createdAt&quot;: 1765520000000, &quot;updatedAt&quot;: 1765520000000}]</string>
+    <boolean name="seeded" value="true" />
+</map>
