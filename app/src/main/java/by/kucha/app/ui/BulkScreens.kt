@@ -1,6 +1,8 @@
 package by.kucha.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -334,6 +336,19 @@ fun BulkDetailPane(
         val target = if (imeOpen) st.heightOffsetLimit else 0f
         androidx.compose.animation.core.animate(st.heightOffset, target, animationSpec = tween(280)) { v, _ -> st.heightOffset = v }
     }
+    // …и если карточка «Продукт» (с полем своего ρ) всё равно под клавиатурой — плавно подтягиваем её вверх.
+    // Перезапускается на каждый шаг анимации клавиатуры, срабатывает, когда клавиатура встала на место.
+    val gap = with(LocalDensity.current) { 8.dp.toPx() }
+    LaunchedEffect(imeBottom, pile.product) {
+        if (compactHeight || !imeOpen) return@LaunchedEffect
+        kotlinx.coroutines.delay(160)
+        val info = gridState.layoutInfo
+        val product = info.visibleItemsInfo.firstOrNull { it.key == "product" } ?: return@LaunchedEffect
+        val bottom = product.offset.y + product.size.height
+        val visibleEnd = info.viewportEndOffset - info.afterContentPadding
+        val delta = bottom - visibleEnd + gap
+        if (delta > 0f) gridState.animateScrollBy(delta, tween(260))
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -470,15 +485,19 @@ private fun BulkTotalCard(pile: BulkPile, modifier: Modifier = Modifier, compact
         border = BorderStroke(1.5.dp, heroFg.copy(alpha = if (Kc.light) 0.55f else 0.45f)),
     ) {
         Box(Modifier.fillMaxWidth()) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = if (compact) 40.dp else 48.dp, y = if (compact) (-30).dp else (-36).dp)
-                    .size(if (compact) 140.dp else 200.dp)
-                    .graphicsLayer { rotationZ = spin }
-                    .clip(MaterialShapes.SoftBurst.toShape())
-                    .background(if (Kc.light) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-            )
+            // Декоративная «звезда» не влияет на высоту карточки: карточка ровно по тексту
+            Box(Modifier.matchParentSize()) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .wrapContentSize(Alignment.TopEnd, unbounded = true)
+                        .offset(x = if (compact) 40.dp else 48.dp, y = if (compact) (-30).dp else (-36).dp)
+                        .size(if (compact) 140.dp else 180.dp)
+                        .graphicsLayer { rotationZ = spin }
+                        .clip(MaterialShapes.SoftBurst.toShape())
+                        .background(if (Kc.light) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                )
+            }
             Column(Modifier.padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 16.dp else 18.dp)) {
                 Text("Всего в бурте", style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -571,8 +590,8 @@ private fun DimensionsCard(pile: BulkPile, store: BulkStore, compact: Boolean = 
             if (shape != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (shape.plateau) "площадка сверху ≈ ${fmtDec(shape.topLength)} × ${fmtDec(shape.topWidth)} м · откосы ${REPOSE_DEG.toInt()}°"
-                    else "откосы круче ${REPOSE_DEG.toInt()}° — площадки нет, бурт с гребнем",
+                    if (shape.plateau) "площадка ≈ ${fmtDec(shape.topLength)} × ${fmtDec(shape.topWidth)} м · откосы ${REPOSE_DEG.toInt()}°"
+                    else "откосы круче ${REPOSE_DEG.toInt()}° — бурт с гребнем",
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.primary,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
