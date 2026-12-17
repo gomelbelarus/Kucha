@@ -729,7 +729,7 @@ private fun BulkDemo(active: Boolean) {
     // Продукт: гранулированный → в меню выбираем «мелкий»
     val menu = ease(seg(t, 4300f, 4550f)) * (1f - ease(seg(t, 5500f, 5750f)))
     val fine = t >= 5450f
-    val volume = 165.2f // 22 × 7 × 2,4 м: V = H·B·(3L − B) / 6
+    val volume = 165.2f // 22 × 7 × 2,4 м: откосы круче 30° — площадки нет, бурт с гребнем
     val m = volume * ease(seg(t, 2800f, 3500f)) * (1.2f - 0.15f * ease(seg(t, 5500f, 6100f)))
     val pop = if (t < 2800f) 0f else back(seg(t, 2800f, 3200f))
     val needBase = wText.isEmpty()

@@ -243,7 +243,7 @@ fun renderBulkImage(piles: List<BulkPile>): Bitmap {
     line(190f)
 
     text("Расчёт массы сыпучего продукта", left, 320f, paint(76f, ink, bold))
-    text("Бурт с равными откосами: V = H·B·(3L − B) / 6 (при L = B — пирамида), масса = V × ρ", left, 386f, paint(32f, grey))
+    text("Бурт с площадкой сверху, откосы 30°: V = H/6 · (L·B + l·b + (L + l)(B + b)), масса = V × ρ", left, 386f, paint(32f, grey))
 
     val totalTons = piles.sumOf { it.tons }
     val totalVolume = piles.sumOf { it.volume }

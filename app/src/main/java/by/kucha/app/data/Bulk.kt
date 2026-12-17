@@ -13,6 +13,7 @@ import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.tan
 import kotlin.random.Random
 
 /**
@@ -38,11 +39,14 @@ enum class BulkProduct(val key: String, val title: String, val rho: Double, val 
 }
 
 /**
- * Бурт сыпучего продукта: основание длина × ширина, высота — до гребня, откосы с четырёх сторон одинаковые.
+ * Бурт сыпучего продукта: основание длина × ширина, высота H, сверху — плоская площадка (бурт «тупой»).
  *
- * Такой бурт — призма с «пирамидальными» торцами (гребень длиной L − B). Объём по формуле призматоида:
- *   V = H · B · (3L − B) / 6,   где L ≥ B.
- * При L = B гребень стягивается в точку, и формула переходит в объём пирамиды V = L · B · H / 3.
+ * Откосы со всех четырёх сторон — под углом естественного откоса KCl α = 30° (по данным «Беларуськалия»:
+ * гранулированный 29–32°, мелкий 23–32°, марка «М» 25–34°). Заложение откоса r = H / tg α, площадка
+ * сверху l × b = (L − 2r) × (B − 2r). Объём — по формуле призматоида (для такого тела она точная):
+ *   V = H/6 · (L·B + l·b + (L + l)(B + b)) = H · (L·B − r·(L + B) + 4r²/3).
+ * Если при такой высоте площадки не получается (B ≤ 2r, т. е. H ≥ B/2 · tg α), значит откосы круче 30°,
+ * и бурт считается с гребнем: V = H · B · (3L − B) / 6 (L ≥ B). При B = 2r обе формулы совпадают.
  * Масса = V × ρ.
  */
 data class BulkPile(
@@ -69,6 +73,9 @@ data class BulkPile(
     /** Объём, м³. */
     val volume: Double get() = bulkVolume(lengthValue, widthValue, heightValue)
 
+    /** Площадка сверху (null — размеры не заполнены). */
+    val shape: BulkShape? get() = bulkShape(lengthValue, widthValue, heightValue)
+
     /** Масса, т. */
     val tons: Double get() = volume * rho
 
@@ -77,12 +84,29 @@ data class BulkPile(
         if (product == BulkProduct.CUSTOM) "ρ ${fmtDec(rho)} т/м³" else product.title
 }
 
-/** V = H · B · (3L − B) / 6 (L — большая сторона). При L = B — пирамида L · B · H / 3. */
+/** Угол естественного откоса KCl, градусы. */
+const val REPOSE_DEG = 30.0
+
+/** Форма бурта: размеры площадки сверху (м), `plateau = false` — площадки нет, бурт с гребнем. */
+data class BulkShape(val topLength: Double, val topWidth: Double, val plateau: Boolean)
+
+fun bulkShape(length: Double, width: Double, height: Double): BulkShape? {
+    if (length <= 0 || width <= 0 || height <= 0) return null
+    val l = max(length, width)
+    val b = min(length, width)
+    val r = height / tan(Math.toRadians(REPOSE_DEG))
+    val tb = b - 2 * r
+    return if (tb > 0) BulkShape(l - 2 * r, tb, true) else BulkShape(l - b, 0.0, false)
+}
+
+/** Объём бурта, м³: усечённая пирамида с откосами 30°, а если площадки нет — бурт с гребнем. */
 fun bulkVolume(length: Double, width: Double, height: Double): Double {
     if (length <= 0 || width <= 0 || height <= 0) return 0.0
     val l = max(length, width)
     val b = min(length, width)
-    return height * b * (3 * l - b) / 6.0
+    val r = height / tan(Math.toRadians(REPOSE_DEG))
+    return if (b > 2 * r) height * (l * b - r * (l + b) + 4 * r * r / 3)
+    else height * b * (3 * l - b) / 6.0
 }
 
 fun parseDecimal(s: String): Double = s.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } ?: 0.0

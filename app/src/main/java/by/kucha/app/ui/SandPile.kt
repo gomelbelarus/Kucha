@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -33,7 +34,8 @@ import kotlin.random.Random
 const val SAND_FILL_MS = 2600f
 
 private const val EMIT_MS = 12f        // струя: новая песчинка каждые 12 мс
-private const val SLOPE = 0.62f        // tg угла естественного откоса ≈ 32°
+private const val SLOPE = 0.58f        // tg угла естественного откоса KCl ≈ 30°
+private const val TOP = 0.42f          // площадка сверху: полуширина в долях заложения откоса (бурт «тупой»)
 private const val ROLL_MS = 620f       // скатывание песчинки по откосу
 private const val IDLE_PERIOD = 2100f  // после насыпания — изредка скатываются песчинки
 
@@ -42,8 +44,8 @@ private val specks: List<Pair<Float, Float>> = Random(28).let { r -> List(70) { 
 private val jitter: FloatArray = Random(5).let { r -> FloatArray(512) { r.nextFloat() * 2f - 1f } }
 
 /**
- * Рисует насыпание сыпучего продукта: сверху бежит струя песчинок, внизу растёт бурт-пирамида
- * с углом естественного откоса; часть песчинок, ударившись о вершину, скатывается по склонам.
+ * Рисует насыпание сыпучего продукта: сверху бежит струя песчинок, внизу растёт бурт с плоской площадкой
+ * сверху и углом естественного откоса; часть песчинок, ударившись о вершину, скатывается по склонам.
  *
  * @param t время от начала анимации, мс.
  * @param color цвет песка (как кружки на шапке контейнеров: белый в тёмной теме, основной в светлой).
@@ -58,22 +60,27 @@ fun DrawScope.drawSandPile(t: Float, color: Color, speck: Color) {
 
     // Предельные размеры бурта: не шире холста и с запасом сверху под струю
     var hMax = h * 0.74f
-    var halfMax = hMax / SLOPE
-    if (halfMax > w * 0.47f) { halfMax = w * 0.47f; hMax = halfMax * SLOPE }
+    var halfMax = hMax / SLOPE * (1f + TOP)
+    if (halfMax > w * 0.47f) { halfMax = w * 0.47f; hMax = halfMax / (1f + TOP) * SLOPE }
 
     // Расход постоянный: объём (площадь сечения) растёт линейно, значит высота — как корень
     val f = (t / SAND_FILL_MS).coerceIn(0f, 1f)
     val height = hMax * sqrt(f)
-    val half = height / SLOPE
+    val run = height / SLOPE  // заложение откоса
+    val top = run * TOP       // полуширина площадки сверху
+    val half = run + top
     val apexY = bottom - height
 
     // --- Бурт -------------------------------------------------------------------------------
     if (height > 0.5f) {
-        val r = min(half * 0.14f, 7.dp.toPx())
+        // Трапеция со скруглёнными бровками: плоская площадка сверху, откосы по углу естественного откоса
+        val r = min(run * 0.16f, 5.dp.toPx())
         val pile = Path().apply {
             moveTo(cx - half, bottom)
-            lineTo(cx - r, apexY + r * SLOPE)
-            quadraticTo(cx, apexY - r * SLOPE * 0.15f, cx + r, apexY + r * SLOPE)
+            lineTo(cx - top - r, apexY + r * SLOPE)
+            quadraticTo(cx - top, apexY, cx - top + r, apexY)
+            lineTo(cx + top - r, apexY)
+            quadraticTo(cx + top, apexY, cx + top + r, apexY + r * SLOPE)
             lineTo(cx + half, bottom)
             close()
         }
@@ -89,7 +96,7 @@ fun DrawScope.drawSandPile(t: Float, color: Color, speck: Color) {
         clipPath(pile) {
             // Правый склон в тени — объём, как у иконки с кубиками
             val shade = Path().apply {
-                moveTo(cx, apexY - 2f); lineTo(cx + half + 2f, bottom + 2f); lineTo(cx, bottom + 2f); close()
+                moveTo(cx, apexY - 2f); lineTo(cx + top, apexY - 2f); lineTo(cx + half + 2f, bottom + 2f); lineTo(cx, bottom + 2f); close()
             }
             drawPath(shade, Color.Black.copy(alpha = 0.10f))
             // Зёрна на поверхности
@@ -97,7 +104,7 @@ fun DrawScope.drawSandPile(t: Float, color: Color, speck: Color) {
             for ((u, v) in specks) {
                 if (v > 0.93f) continue
                 val y = bottom - v * height
-                val x = cx + u * half * (1f - v) * 0.94f
+                val x = cx + u * (top + run * (1f - v)) * 0.94f
                 drawCircle(speck, sr, Offset(x, y))
             }
         }
@@ -129,8 +136,9 @@ fun DrawScope.drawSandPile(t: Float, color: Color, speck: Color) {
                 val dir = if (i % 2 == 0) 1f else -1f
                 val e = 1f - (1f - p) * (1f - p) // разгоняется, затем «увязает»
                 val reach = 0.55f + 0.4f * ((j + 1f) / 2f)
-                val x = cx + dir * e * half * reach
-                val yy = apexY + e * height * reach - grainR
+                val d = e * (top + run * reach)               // по площадке, затем по откосу
+                val x = cx + dir * d
+                val yy = apexY + max(0f, d - top) * SLOPE - grainR
                 drawCircle(speck.copy(alpha = speck.alpha * (1f - p * p) * 1.6f), grainR, Offset(x, yy))
             }
         }
@@ -151,7 +159,7 @@ fun DrawScope.drawSandPile(t: Float, color: Color, speck: Color) {
             drawCircle(
                 speck.copy(alpha = speck.alpha * (1f - p * p) * 1.6f),
                 grainR,
-                Offset(cx + dir * e * half * reach, apexY + e * height * reach - grainR),
+                Offset(cx + dir * e * (top + run * reach), apexY + max(0f, e * (top + run * reach) - top) * SLOPE - grainR),
             )
         }
     }

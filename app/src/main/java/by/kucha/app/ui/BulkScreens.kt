@@ -103,6 +103,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import by.kucha.app.data.AppModeStore
 import by.kucha.app.data.BulkPile
+import by.kucha.app.data.REPOSE_DEG
 import by.kucha.app.data.BulkProduct
 import by.kucha.app.data.BulkStore
 import by.kucha.app.data.filterDecimal
@@ -540,8 +541,21 @@ private fun DimensionsCard(pile: BulkPile, store: BulkStore, compact: Boolean = 
             }
             // В ландшафте места мало — формулу показываем только в портрете
             if (!compact) Spacer(Modifier.height(10.dp))
+            // Площадка сверху: по углу откоса 30° считается сама
+            val shape = pile.shape
+            if (shape != null) {
+                Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
+                Text(
+                    if (shape.plateau) "площадка сверху ≈ ${fmtDec(shape.topLength)} × ${fmtDec(shape.topWidth)} м · откосы ${REPOSE_DEG.toInt()}°"
+                    else "откосы круче ${REPOSE_DEG.toInt()}° — площадки нет, бурт с гребнем",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.primary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
             if (!compact) Text(
-                "Бурт с равными откосами: V = H·B·(3L − B) / 6, при L = B — пирамида L·B·H / 3. Масса = V × ρ.",
+                "Бурт с площадкой сверху, откосы ${REPOSE_DEG.toInt()}° (KCl): верх l × b = (L − 2r) × (B − 2r), r = H / tg ${REPOSE_DEG.toInt()}°. V = H/6 · (L·B + l·b + (L + l)(B + b)). Масса = V × ρ.",
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant.copy(alpha = if (Kc.light) 0.85f else 0.7f),
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -700,10 +714,13 @@ fun SandGlyph(color: Color, modifier: Modifier = Modifier) {
         val apex = h * 0.34f
         drawPath(
             Path().apply {
-                moveTo(w * 0.06f, base)
-                lineTo(w * 0.44f, apex + h * 0.03f)
-                quadraticTo(w * 0.5f, apex - h * 0.02f, w * 0.56f, apex + h * 0.03f)
-                lineTo(w * 0.94f, base)
+                // Бурт с плоской площадкой сверху
+                moveTo(w * 0.04f, base)
+                lineTo(w * 0.30f, apex + h * 0.05f)
+                quadraticTo(w * 0.33f, apex, w * 0.37f, apex)
+                lineTo(w * 0.63f, apex)
+                quadraticTo(w * 0.67f, apex, w * 0.70f, apex + h * 0.05f)
+                lineTo(w * 0.96f, base)
                 close()
             },
             color,
