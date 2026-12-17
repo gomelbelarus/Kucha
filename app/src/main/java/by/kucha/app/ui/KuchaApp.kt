@@ -37,7 +37,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import by.kucha.app.data.KuchaStore
-import androidx.compose.animation/**
+import by.kucha.app.ui.theme.Kc
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import by.kucha.app.data.AppModeStore
+import by.kucha.app.data.BulkStore
+
+/**
  * Корневой экран: два режима — бурты из контейнеров и «Сыпучий продукт» (включается в настройках).
  * Режимы сменяются плавным затуханием и проявлением.
  */
@@ -168,17 +176,6 @@ private fun AdaptivePanes(
             ) { id ->
                 if (id == null || !exists(id)) list(null, { selectedId = it }, compactHeight, Modifier.fillMaxSize())
                 else detail(id, true, compactHeight, { selectedId = null }, { selectedId = null })
-            }
-        }
-    }
-}
-
-  compactHeight = compactHeight,
-                            onBack = { selectedId = null },
-                            onDeleted = { selectedId = null },
-                        )
-                    }
-                }
             }
         }
     }
