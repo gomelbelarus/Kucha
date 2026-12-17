@@ -730,7 +730,7 @@ private fun BulkDemo(active: Boolean) {
     val menu = ease(seg(t, 4300f, 4550f)) * (1f - ease(seg(t, 5500f, 5750f)))
     val fine = t >= 5450f
     val volume = 165.2f // 22 × 7 × 2,4 м: V = H·B·(3L − B) / 6
-    val m = volume * ease(seg(t, 2800f, 3500f)) * (1.15f - 0.15f * ease(seg(t, 5500f, 6100f)))
+    val m = volume * ease(seg(t, 2800f, 3500f)) * (1.2f - 0.15f * ease(seg(t, 5500f, 6100f)))
     val pop = if (t < 2800f) 0f else back(seg(t, 2800f, 3200f))
     val needBase = wText.isEmpty()
 
@@ -753,7 +753,7 @@ private fun BulkDemo(active: Boolean) {
                         Text(by.kucha.app.data.fmtTons(m.toDouble()), fontSize = 36.sp, fontWeight = FontWeight.SemiBold, lineHeight = 40.sp)
                         Text(" т", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 3.dp))
                     }
-                    Text(if (t < 2800f) "укажите размеры бурта" else "165,2 м³ × ${if (fine) "1" else "1,15"} т/м³", style = MaterialTheme.typography.bodySmall)
+                    Text(if (t < 2800f) "укажите размеры бурта" else "165,2 м³ × ${if (fine) "1,05" else "1,2"} т/м³", style = MaterialTheme.typography.bodySmall)
                 }
             }
             Surface(
@@ -790,7 +790,7 @@ private fun BulkDemo(active: Boolean) {
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(if (fine) "KCL мелкий" else "KCL гранулированный", style = MaterialTheme.typography.titleSmall)
-                        Text(if (fine) "ρ = 1 т/м³" else "ρ = 1,15 т/м³", style = MaterialTheme.typography.labelSmall)
+                        Text(if (fine) "ρ = 1,05 т/м³" else "ρ = 1,2 т/м³", style = MaterialTheme.typography.labelSmall)
                     }
                     Icon(Icons.Filled.KeyboardArrowDown, null, modifier = Modifier.graphicsLayer { rotationZ = 180f * menu })
                 }

@@ -619,7 +619,8 @@ private fun ProductCard(pile: BulkPile, store: BulkStore, compact: Boolean = fal
                                 Column {
                                     Text(p.title, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                                     if (p != BulkProduct.CUSTOM) {
-                                        Text("ρ ${fmtDec(p.rho)} т/м³", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                                        // Середина диапазона «Беларуськалия», в скобках — сам диапазон
+                                        Text("ρ ${fmtDec(p.rho)} т/м³ (${p.range})", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                                     }
                                 }
                             },
