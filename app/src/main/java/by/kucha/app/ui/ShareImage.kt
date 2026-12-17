@@ -84,10 +84,13 @@ private const val A4_H = 2339
 /**
  * Картинка со всеми буртами в виде листа бумаги A4: белый фон, чёрный текст, таблица.
  * Вверху слева мелко — название и версия приложения. Если буртов много, строки таблицы
- * ужимаются; не поместившиеся сводятся в строку «… и ещё N».
+ * немного ужимаются, а если и так не помещаются — лист вытягивается по высоте: в картинке все бурты.
  */
 fun renderAllPilesImage(piles: List<Pile>, @Suppress("UNUSED_PARAMETER") scheme: ColorScheme): Bitmap {
-    val bmp = Bitmap.createBitmap(A4_W, A4_H, Bitmap.Config.ARGB_8888)
+    // Строки не мельче 56 px; не поместились на A4 — лист становится длиннее
+    val rowH = if (piles.isEmpty()) 72f else ((ROWS_BOTTOM - ROWS_TOP) / piles.size).coerceIn(56f, 76f)
+    val bmp = sheetBitmap(piles.size, rowH)
+    val sheetH = bmp.height.toFloat()
     val c = Canvas(bmp)
     c.drawColor(android.graphics.Color.WHITE)
 
@@ -159,13 +162,7 @@ fun renderAllPilesImage(piles: List<Pile>, @Suppress("UNUSED_PARAMETER") scheme:
     c.drawText("Итого, т", colTonsR, headY, hpr)
     line(756f, ink, 3f)
 
-    val rowsTop = 756f
-    val rowsBottom = 2060f
-    val avail = rowsBottom - rowsTop
-    val rowH = if (piles.isEmpty()) 72f else (avail / piles.size).coerceIn(44f, 76f)
-    val fitCount = (avail / rowH).toInt()
-    val overflow = piles.size > fitCount
-    val shown = if (overflow) piles.take((fitCount - 1).coerceAtLeast(0)) else piles
+    val rowsTop = ROWS_TOP
     val ts = 16f + rowH * 0.19f
     val zebraPaint = Paint().apply { color = zebra }
 
@@ -182,12 +179,9 @@ fun renderAllPilesImage(piles: List<Pile>, @Suppress("UNUSED_PARAMETER") scheme:
         y += rowH
         line(y)
     }
-    shown.forEachIndexed { i, p ->
+    // Все бурты — без «и ещё N»
+    piles.forEachIndexed { i, p ->
         row("${i + 1}", p.name, "${fmt(p.lengthValue)} × ${fmt(p.widthValue)}", fmt(p.totalContainers), "${fmt(p.mass)} т", fmt(p.totalTons), i)
-    }
-    if (overflow) {
-        val rest = piles.drop(shown.size)
-        row("…", "и ещё ${rest.size} ${plural(rest.size.toLong(), "бурт", "бурта", "буртов")}", "", fmt(rest.sumOf { it.totalContainers }), "", fmt(rest.sumOf { it.totalTons }), shown.size)
     }
 
     // Итоговая строка
@@ -198,11 +192,24 @@ fun renderAllPilesImage(piles: List<Pile>, @Suppress("UNUSED_PARAMETER") scheme:
     c.drawText(fmt(totalTons), colTonsR, totalBase, paint(34f, ink, bold, Paint.Align.RIGHT))
 
     // Нижний колонтитул
-    line(A4_H - 150f)
-    text("Рассчитано в приложении «Бурт» · ${SimpleDateFormat("d MMMM yyyy, HH:mm", ru).format(now)}", left, A4_H - 100f, paint(28f, grey))
-    c.drawText("лист 1", right, A4_H - 100f, paint(28f, grey, regular, Paint.Align.RIGHT))
+    line(sheetH - 150f)
+    text("Рассчитано в приложении «Бурт» · ${SimpleDateFormat("d MMMM yyyy, HH:mm", ru).format(now)}", left, sheetH - 100f, paint(28f, grey))
+    c.drawText("лист 1", right, sheetH - 100f, paint(28f, grey, regular, Paint.Align.RIGHT))
     return bmp
 }
+
+/**
+ * Высота листа: A4, а если буртов больше, чем помещается на A4, — лист вытягивается вниз,
+ * чтобы поместились все строки (каждая строка — [rowH] px). При очень длинном листе —
+ * экономный формат пикселей, чтобы хватило памяти.
+ */
+private fun sheetBitmap(count: Int, rowH: Float): Bitmap {
+    val h = maxOf(A4_H, (ROWS_TOP + count * rowH + (A4_H - ROWS_BOTTOM)).toInt() + 1)
+    return Bitmap.createBitmap(A4_W, h, if (h > 9000) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888)
+}
+
+private const val ROWS_TOP = 756f
+private const val ROWS_BOTTOM = 2060f
 
 private fun shrinkToFit(text: String, p: TextPaint, maxWidth: Float): TextPaint {
     while (p.measureText(text) > maxWidth && p.textSize > 60f) p.textSize -= 6f
@@ -214,7 +221,10 @@ private fun shrinkToFit(text: String, p: TextPaint, maxWidth: Float): TextPaint 
  * Оформление — как у листа буртов из контейнеров.
  */
 fun renderBulkImage(piles: List<BulkPile>): Bitmap {
-    val bmp = Bitmap.createBitmap(A4_W, A4_H, Bitmap.Config.ARGB_8888)
+    // Строки не мельче 72 px; не поместились на A4 — лист становится длиннее
+    val rowH = if (piles.isEmpty()) 84f else ((ROWS_BOTTOM - ROWS_TOP) / piles.size).coerceIn(72f, 96f)
+    val bmp = sheetBitmap(piles.size, rowH)
+    val sheetH = bmp.height.toFloat()
     val c = Canvas(bmp)
     c.drawColor(android.graphics.Color.WHITE)
 
@@ -282,18 +292,12 @@ fun renderBulkImage(piles: List<BulkPile>): Bitmap {
     c.drawText("Итого, т", colTonsR, headY, hpr)
     line(756f, ink, 3f)
 
-    val rowsTop = 756f
-    val rowsBottom = 2060f
-    val avail = rowsBottom - rowsTop
-    val rowH = if (piles.isEmpty()) 84f else (avail / piles.size).coerceIn(60f, 96f)
-    val fitCount = (avail / rowH).toInt()
-    val overflow = piles.size > fitCount
-    val shown = if (overflow) piles.take((fitCount - 1).coerceAtLeast(0)) else piles
+    val rowsTop = ROWS_TOP
     val ts = 14f + rowH * 0.17f
     val zebraPaint = Paint().apply { color = zebra }
 
     var y = rowsTop
-    shown.forEachIndexed { i, p ->
+    piles.forEachIndexed { i, p ->
         if (i % 2 == 1) c.drawRect(left, y, right, y + rowH, zebraPaint)
         val base = y + rowH / 2f + ts * 0.36f
         val nameBase = y + rowH * 0.45f
@@ -308,16 +312,6 @@ fun renderBulkImage(piles: List<BulkPile>): Bitmap {
         y += rowH
         line(y)
     }
-    if (overflow) {
-        val rest = piles.drop(shown.size)
-        val base = y + rowH / 2f + ts * 0.36f
-        c.drawText("…", colNo + 6f, base, paint(ts, grey))
-        text("и ещё ${rest.size} ${plural(rest.size.toLong(), "бурт", "бурта", "буртов")}", colName, base, paint(ts, ink), colSizeR - 330f - colName)
-        c.drawText(fmtDec(rest.sumOf { it.volume }), colVolR, base, paint(ts, ink, regular, Paint.Align.RIGHT))
-        c.drawText(fmtTons(rest.sumOf { it.tons }), colTonsR, base, paint(ts, ink, bold, Paint.Align.RIGHT))
-        y += rowH
-        line(y)
-    }
 
     line(y, ink, 3f)
     val totalBase = y + 64f
@@ -325,8 +319,8 @@ fun renderBulkImage(piles: List<BulkPile>): Bitmap {
     c.drawText(fmtDec(totalVolume), colVolR, totalBase, paint(34f, ink, bold, Paint.Align.RIGHT))
     c.drawText(fmtTons(totalTons), colTonsR, totalBase, paint(34f, ink, bold, Paint.Align.RIGHT))
 
-    line(A4_H - 150f)
-    text("Рассчитано в приложении «Бурт» · ${SimpleDateFormat("d MMMM yyyy, HH:mm", ru).format(now)}", left, A4_H - 100f, paint(28f, grey))
-    c.drawText("лист 1", right, A4_H - 100f, paint(28f, grey, regular, Paint.Align.RIGHT))
+    line(sheetH - 150f)
+    text("Рассчитано в приложении «Бурт» · ${SimpleDateFormat("d MMMM yyyy, HH:mm", ru).format(now)}", left, sheetH - 100f, paint(28f, grey))
+    c.drawText("лист 1", right, sheetH - 100f, paint(28f, grey, regular, Paint.Align.RIGHT))
     return bmp
 }
