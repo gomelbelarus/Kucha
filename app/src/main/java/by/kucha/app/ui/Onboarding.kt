@@ -110,7 +110,7 @@ import kotlin.math.roundToInt
 /** Показываем знакомство с функциями один раз — при первом запуске. */
 object Onboarding {
     private const val PREFS = "kucha_onboarding"
-    private const val KEY_DONE = "done_v4" // v4: обзор переработан в 2.21 (3 экрана) — покажем один раз и после обновления
+    private const val KEY_DONE = "done_v5" // v5: 2.26 — окна стали прямоугольными со скруглёнными углами; покажем обзор ещё раз
 
     fun shouldShow(context: Context): Boolean =
         !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DONE, false)
@@ -411,7 +411,7 @@ private fun SceneBar(scenes: List<Scene>, current: Int, active: Boolean, onPick:
 }
 
 /**
- * Рамка «экрана» демонстрации: пилюлеобразные скругления с контуром, две медленно вращающиеся
+ * Рамка «экрана» демонстрации: скруглённые углы с контуром, две медленно вращающиеся
  * expressive-фигуры и плавающие цветные «облака» на фоне.
  */
 @Composable
@@ -419,7 +419,7 @@ private fun DemoFrame(modifier: Modifier, active: Boolean, content: @Composable 
     val scheme = MaterialTheme.colorScheme
     val loop = loopMs(24_000, active) / 24_000f
     val spin = loop * 360f
-    val shape = RoundedCornerShape(40.dp)
+    val shape = RoundedCornerShape(32.dp)
     Box(
         modifier
             .clip(shape)
@@ -585,12 +585,12 @@ private fun DemoCard(
     val scheme = MaterialTheme.colorScheme
     val shapes = listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny)
     Surface(
-        shape = RoundedCornerShape(percent = 50),
+        shape = RoundedCornerShape(24.dp),
         color = Kc.card,
         border = androidx.compose.foundation.BorderStroke(1.dp, if (Kc.light) scheme.outline.copy(alpha = 0.45f) else scheme.outlineVariant),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(start = 16.dp, end = 22.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 16.dp, end = 18.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(44.dp).clip(shapes[shapeIndex % shapes.size].toShape()).background(scheme.primaryContainer))
                 AnimatedContent(badge, label = "badge") {
@@ -639,7 +639,7 @@ private fun CalcDemo(active: Boolean) {
         ) {
             // Итог
             Surface(
-                shape = RoundedCornerShape(percent = 50),
+                shape = RoundedCornerShape(28.dp),
                 border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onPrimaryContainer.copy(alpha = 0.45f)),
                 color = scheme.primaryContainer,
                 contentColor = scheme.onPrimaryContainer,
@@ -648,7 +648,7 @@ private fun CalcDemo(active: Boolean) {
                     scaleX = s; scaleY = s
                 },
             ) {
-                Column(Modifier.padding(horizontal = 34.dp, vertical = 16.dp)) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                     Text("Всего в бурте", style = MaterialTheme.typography.bodyMedium)
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("$tons", fontSize = 44.sp, fontWeight = FontWeight.SemiBold, lineHeight = 48.sp)
@@ -659,11 +659,11 @@ private fun CalcDemo(active: Boolean) {
             }
             // Нижний ряд
             Surface(
-                shape = RoundedCornerShape(percent = 50), color = Kc.card,
+                shape = RoundedCornerShape(24.dp), color = Kc.card,
                 border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.6f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(Modifier.padding(horizontal = 24.dp, vertical = 18.dp)) {
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                     Text("Нижний ряд", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -710,7 +710,7 @@ private fun DemoField(label: String, value: String, cursor: Boolean, focused: Bo
     Box(
         modifier
             .height(52.dp)
-            .border(if (focused) 2.dp else 1.dp, if (focused) scheme.primary else scheme.outline, RoundedCornerShape(percent = 50))
+            .border(if (focused) 2.dp else 1.dp, if (focused) scheme.primary else scheme.outline, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -773,7 +773,7 @@ private fun SwipeDemo(active: Boolean) {
                     Modifier
                         .matchParentSize()
                         .graphicsLayer { alpha = if (dx < -4f) (1f - collapse) else 0f }
-                        .clip(RoundedCornerShape(28.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(if (armed) scheme.errorContainer else scheme.surfaceContainerHighest)
                         .padding(horizontal = 24.dp),
                     contentAlignment = Alignment.CenterEnd,
@@ -1040,11 +1040,11 @@ private fun SharePaperDemo(active: Boolean) {
                 }
             }
             Surface(
-                shape = RoundedCornerShape(percent = 50), color = scheme.tertiaryContainer, contentColor = scheme.onTertiaryContainer,
+                shape = RoundedCornerShape(28.dp), color = scheme.tertiaryContainer, contentColor = scheme.onTertiaryContainer,
                 border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onTertiaryContainer.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(Modifier.padding(horizontal = 34.dp, vertical = 14.dp)) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                     Text("Всего в 3 буртах", style = MaterialTheme.typography.bodyMedium)
                     Text("569 т", fontSize = 36.sp, fontWeight = FontWeight.SemiBold, lineHeight = 40.sp)
                 }
@@ -1421,11 +1421,11 @@ private fun TileDemo(active: Boolean) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Бурт", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Surface(
-                    shape = RoundedCornerShape(percent = 50), color = scheme.tertiaryContainer, contentColor = scheme.onTertiaryContainer,
+                    shape = RoundedCornerShape(28.dp), color = scheme.tertiaryContainer, contentColor = scheme.onTertiaryContainer,
                     border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onTertiaryContainer.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(Modifier.padding(horizontal = 36.dp, vertical = 18.dp)) {
+                    Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp)) {
                         Text("Всего в 2 буртах", style = MaterialTheme.typography.bodyMedium)
                         Text("429 т", fontSize = 40.sp, fontWeight = FontWeight.SemiBold, lineHeight = 44.sp)
                     }
@@ -1484,6 +1484,15 @@ private fun QsTile(label: String, sub: String, icon: ImageVector?, on: Boolean, 
 // 7. Обновления
 // ---------------------------------------------------------------------------------------------
 
+/** Версии для демонстрации обновления: установленная (текущая) → следующая. */
+private val demoVersions: Pair<String, String> by lazy {
+    val cur = by.kucha.app.BuildConfig.VERSION_NAME
+    val parts = cur.split('.')
+    val next = if (parts.size >= 2 && parts.last().toIntOrNull() != null)
+        (parts.dropLast(1) + (parts.last().toInt() + 1).toString()).joinToString(".") else cur
+    cur to next
+}
+
 @Composable
 private fun UpdateDemo(active: Boolean) {
     val t = loopMs(9000, active)
@@ -1541,18 +1550,18 @@ private fun UpdateDemo(active: Boolean) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("УСТАНОВЛЕНО", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                                    Text("2.15", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+                                    Text(demoVersions.first, style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
                                 }
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("НОВОЕ", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
-                                    Text("2.16", style = MaterialTheme.typography.titleMedium)
+                                    Text(demoVersions.second, style = MaterialTheme.typography.titleMedium)
                                 }
                             }
                         }
                         Text("ИЗМЕНЕНИЯ В НОВОЙ ВЕРСИИ:", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                         Surface(shape = RoundedCornerShape(16.dp), color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                            Text("- Исправление ошибок", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
+                            Text("- устранение ошибок приложения\n- обновление интерфейса", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
                         }
                         Surface(
                             shape = CircleShape, color = scheme.primary, contentColor = scheme.onPrimary,
@@ -1561,11 +1570,11 @@ private fun UpdateDemo(active: Boolean) {
                     }
                     1 -> {
                         Text("ЗАГРУЗКА ОБНОВЛЕНИЯ…", style = MaterialTheme.typography.titleLarge)
-                        Text("Бурт 2.16", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        Text("Бурт ${demoVersions.second}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                         Surface(shape = RoundedCornerShape(22.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(verticalAlignment = Alignment.Bottom) {
-                                    Text("${"%.1f".format(2.7f * progress)} МБ из 2,7 МБ", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                    Text("${"%.1f".format(2.9f * progress)} МБ из 2,9 МБ", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                                     Text("${(progress * 100).toInt()} %", style = MaterialTheme.typography.titleLarge, color = scheme.primary)
                                 }
                                 androidx.compose.material3.LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
@@ -1579,7 +1588,7 @@ private fun UpdateDemo(active: Boolean) {
                     }
                     else -> {
                         Text("ОБНОВЛЕНИЕ ЗАГРУЖЕНО", style = MaterialTheme.typography.titleLarge)
-                        Text("Бурт 2.16", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        Text("Бурт ${demoVersions.second}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                         Surface(
                             shape = CircleShape, color = scheme.primary, contentColor = scheme.onPrimary,
                             modifier = Modifier.fillMaxWidth().height(48.dp).target(tg, "install"),

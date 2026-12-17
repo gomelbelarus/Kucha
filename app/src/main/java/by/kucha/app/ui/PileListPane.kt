@@ -170,8 +170,8 @@ fun PileListPane(
                 item(key = "empty") { EmptyList(Modifier.animateItem()) }
             }
             itemsIndexed(piles, key = { _, p -> p.id }) { index, pile ->
-                // Пилюля с контуром — в общем стиле с итогом и плавающей панелью
-                val shape = RoundedCornerShape(percent = 50)
+                // Прямоугольник со скруглёнными углами и контуром — в общем стиле с итогом
+                val shape = RoundedCornerShape(24.dp)
                 SwipeablePileCard(
                     pile = pile,
                     shapeIndex = Math.floorMod(pile.id, pileShapes.size.toLong()).toInt(),
@@ -300,8 +300,8 @@ private fun SummaryCard(piles: List<Pile>, modifier: Modifier = Modifier, compac
     // В светлой теме — насыщенная «таблетка» для контраста
     val container = if (Kc.light) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.tertiaryContainer
     val content = if (Kc.light) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onTertiaryContainer
-    // Таблетка (полностью скруглённые края) с контурной обводкой
-    val pill = RoundedCornerShape(percent = 50)
+    // Прямоугольник со скруглёнными углами и контурной обводкой
+    val pill = RoundedCornerShape(28.dp)
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = pill,
@@ -310,7 +310,7 @@ private fun SummaryCard(piles: List<Pile>, modifier: Modifier = Modifier, compac
     ) {
         if (compact) {
             Row(
-                Modifier.padding(horizontal = 30.dp, vertical = 14.dp),
+                Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -321,7 +321,7 @@ private fun SummaryCard(piles: List<Pile>, modifier: Modifier = Modifier, compac
                 Text("$shown т", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         } else {
-            Column(Modifier.padding(horizontal = 40.dp, vertical = 20.dp)) {
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
                 Text(title, style = MaterialTheme.typography.labelLarge)
                 Text("$shown т", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
                 Text(containersLabel(containers), style = MaterialTheme.typography.bodyMedium)
@@ -440,7 +440,7 @@ private fun PileCard(
             ),
         ) {
             Row(
-                Modifier.padding(start = 18.dp, end = 26.dp, top = 14.dp, bottom = 14.dp),
+                Modifier.padding(start = 16.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {

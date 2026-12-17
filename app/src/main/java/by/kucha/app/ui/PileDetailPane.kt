@@ -257,8 +257,8 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
     val heroFg = if (Kc.light) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
     Card(
         modifier = modifier.fillMaxWidth(),
-        // Пилюля с контурной обводкой (отступы подобраны так, чтобы текст не упирался в скругления)
-        shape = RoundedCornerShape(percent = 50),
+        // Прямоугольник со скруглёнными углами и контурной обводкой
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (Kc.light) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
             contentColor = heroFg,
@@ -276,7 +276,7 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
                     .background(if (Kc.light) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
             )
             Column(
-                Modifier.padding(horizontal = if (compact) 32.dp else 44.dp, vertical = if (compact) 16.dp else 30.dp)
+                Modifier.padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 16.dp else 24.dp)
             ) {
                 Text("Всего в бурте", style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -313,8 +313,8 @@ private fun SectionCard(modifier: Modifier = Modifier, emphasized: Boolean = fal
     val light = Kc.light
     Card(
         modifier = modifier.fillMaxWidth(),
-        // Пилюля, как карточки списка (поля ввода и переключатели — тоже пилюли и вписаны в скругления)
-        shape = RoundedCornerShape(percent = 50),
+        // Прямоугольник со скруглёнными углами, как карточки списка
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = Kc.card),
         // Контур всегда; главный блок ввода — рамкой цвета темы
         border = when {
@@ -348,7 +348,7 @@ private fun RowHeader(title: String, subtitle: String, tons: Double, badge: Stri
 private fun BottomRowCard(pile: Pile, store: KuchaStore, compact: Boolean = false) {
     val focusManager = LocalFocusManager.current
     SectionCard(emphasized = true) {
-        Column(Modifier.padding(horizontal = if (compact) 22.dp else 26.dp, vertical = if (compact) 18.dp else 22.dp)) {
+        Column(Modifier.padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 16.dp else 20.dp)) {
             RowHeader(
                 title = "Нижний ряд",
                 subtitle = "${fmt(pile.lengthValue)} × ${fmt(pile.widthValue)} = ${fmt(pile.bottomCount)} конт.",
@@ -385,13 +385,13 @@ private fun TopRowCard(pile: Pile, modifier: Modifier = Modifier) {
     val light = Kc.light
     val dim = scheme.onSurfaceVariant.copy(alpha = if (light) 0.8f else 0.62f)
     Surface(
-        shape = RoundedCornerShape(percent = 50),
+        shape = RoundedCornerShape(20.dp),
         color = if (light) scheme.surfaceContainerHigh else scheme.surfaceContainer,
         border = BorderStroke(1.dp, if (light) scheme.outline.copy(alpha = 0.35f) else scheme.outlineVariant.copy(alpha = 0.7f)),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            Modifier.padding(start = 18.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
+            Modifier.padding(start = 16.dp, end = 18.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
@@ -424,7 +424,7 @@ private fun MassCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolean
     val haptics = rememberHaptics()
     SectionCard(modifier) {
         Column(
-            Modifier.padding(horizontal = if (compact) 22.dp else 26.dp, vertical = if (compact) 18.dp else 22.dp),
+            Modifier.padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 16.dp else 20.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
@@ -484,7 +484,7 @@ private fun NumField(
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         singleLine = true,
         textStyle = MaterialTheme.typography.titleLarge,
-        shape = RoundedCornerShape(percent = 50),
+        shape = RoundedCornerShape(16.dp),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = imeAction),
         keyboardActions = KeyboardActions(onAny = { onIme() }),
         modifier = modifier,

@@ -152,7 +152,7 @@ fun GlassPillBar(
     val light = Kc.light
     val count = actions.size.coerceAtLeast(1)
     val gap = 6.dp
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(24.dp)
 
     BoxWithConstraints(
         modifier
@@ -214,9 +214,9 @@ fun GlassPillBar(
                     .width(w)
                     .height(48.dp)
                     .graphicsLayer { scaleY = 1f / pulse.value; scaleX = pulse.value }
-                    .clip(RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(scheme.primaryContainer.copy(alpha = if (light) 0.9f else 0.68f))
-                    .border(1.5.dp, scheme.onPrimaryContainer.copy(alpha = if (light) 0.45f else 0.55f), RoundedCornerShape(50)),
+                    .border(1.5.dp, scheme.onPrimaryContainer.copy(alpha = if (light) 0.45f else 0.55f), RoundedCornerShape(18.dp)),
             )
         }
 
@@ -237,7 +237,7 @@ fun GlassPillBar(
                         .weight(1f)
                         .fillMaxHeight()
                         .graphicsLayer { scaleX = scale; scaleY = scale }
-                        .clip(RoundedCornerShape(50))
+                        .clip(RoundedCornerShape(18.dp))
                         .clickable(
                             enabled = a.enabled,
                             role = Role.Button,
