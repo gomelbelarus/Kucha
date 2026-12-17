@@ -55,8 +55,8 @@
 ./gradlew assembleRelease
 ```
 
-Новая версия: увеличить `versionCode`/`versionName`, дописать [`CHANGELOG.md`](CHANGELOG.md), затем `git tag v2.26 && git push origin v2.26` — GitHub Actions опубликует APK и исходный код релиза.
+Новая версия: увеличить `versionCode`/`versionName`, дописать [`CHANGELOG.md`](CHANGELOG.md), затем `git tag v2.27 && git push origin v2.27` — GitHub Actions опубликует APK и исходный код релиза.
 
 ---
 
-<sub>Лицензия [Apache 2.0](LICENSE) · Погода: [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0)</sub>
+<sub>Лицензия [Apache 2.0](LICENSE) · Погода: фактические наблюдения аэропорта Гомель (METAR, [aviationweather.gov](https://aviationweather.gov)), запасной источник — [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0)</sub>

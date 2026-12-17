@@ -64,8 +64,12 @@ data class WeatherSnapshot(
     val temperature: Int?,
     val daylight: Boolean,
     val fetchedAt: Long,
-    /** Осадки за последние 15 минут, мм. */
+    /** Осадки за последние 15 минут, мм (только Open-Meteo; у наблюдений аэропорта количества нет). */
     val precipitation: Double = 0.0,
+    /** Сила осадков 0..1: морось и слабые — меньше капель на экране. */
+    val intensity: Float = 1f,
+    /** Подпись осадков для шапки: «морось», «небольшой снег»; пусто — «без осадков». */
+    val precipLabel: String = "",
 )
 
 data class WeatherState(
@@ -127,6 +131,91 @@ internal object WeatherPolicy {
         96, 99 -> WeatherKind.STORM to "Гроза с градом"
         else -> WeatherKind.UNKNOWN to ""
     }
+
+    /** Сила осадков по коду WMO. */
+    fun intensity(code: Int): Float = when (code) {
+        51, 56, 61, 66, 71, 77, 80, 85 -> 0.4f
+        53, 63, 73, 81 -> 0.75f
+        else -> 1f
+    }
+
+    /** Наблюдение аэропорта считаем актуальным 2 часа (сводки выходят каждые 30 минут). */
+    const val METAR_MAX_AGE_MS = 2 * 60 * 60_000L
+
+    data class Observed(val kind: WeatherKind, val description: String, val intensity: Float)
+
+    /**
+     * Текущая погода по сводке METAR: явления (wxString, например «-DZ BR», «+SHSN», «TSRA»)
+     * и облачность (SKC/FEW/SCT/BKN/OVC). Описание — по-русски.
+     */
+    fun observed(wx: String, cover: String): Observed {
+        val tokens = wx.uppercase().split(' ').filter { it.isNotBlank() && !it.startsWith("VC") && !it.startsWith("RE") }
+        var level = 0.75f
+        var sh = false; var ts = false; var fz = false
+        var dz = false; var ra = false; var sn = false; var pl = false; var gr = false
+        var fg = false; var br = false
+        for (t in tokens) {
+            if (t.startsWith("-")) level = minOf(level, 0.4f)
+            if (t.startsWith("+")) level = 1f
+            val core = t.trimStart('-', '+')
+            if ("SH" in core) sh = true
+            if ("TS" in core) ts = true
+            if ("FZ" in core) fz = true
+            if ("DZ" in core) dz = true
+            if ("RA" in core) ra = true
+            if ("SN" in core || "SG" in core) sn = true
+            if ("PL" in core || "IC" in core) pl = true
+            if ("GR" in core || "GS" in core) gr = true
+            if ("FG" in core && "MIFG" !in core && "BCFG" !in core && "PRFG" !in core) fg = true
+            if ("BR" in core) br = true
+        }
+        fun adj(light: String, normal: String, heavy: String) = when {
+            level <= 0.4f -> light
+            level >= 1f -> heavy
+            else -> normal
+        }
+        return when {
+            ts -> Observed(WeatherKind.STORM, if (gr) "Гроза с градом" else "Гроза", 1f)
+            fz && (dz || ra) -> Observed(WeatherKind.SLEET, if (dz && !ra) "Ледяная морось" else "Ледяной дождь", level)
+            pl || (sn && (ra || dz)) -> Observed(WeatherKind.SLEET, "Мокрый снег", level)
+            gr -> Observed(WeatherKind.SLEET, "Крупа", level)
+            sn -> Observed(WeatherKind.SNOW, if (sh) "Снегопад" else adj("Небольшой снег", "Снег", "Сильный снег"), level)
+            ra -> Observed(WeatherKind.RAIN, if (sh) adj("Небольшой ливень", "Ливень", "Сильный ливень") else adj("Небольшой дождь", "Дождь", "Сильный дождь"), level)
+            dz -> Observed(WeatherKind.RAIN, "Морось", minOf(level, 0.35f))
+            fg -> Observed(WeatherKind.FOG, "Туман", 1f)
+            br -> Observed(WeatherKind.FOG, "Дымка", 0.5f)
+            else -> when (cover.uppercase()) {
+                "CAVOK", "SKC", "CLR", "NSC", "NCD" -> Observed(WeatherKind.CLEAR, "Ясно", 1f)
+                "FEW" -> Observed(WeatherKind.CLEAR, "Малооблачно", 1f)
+                "SCT" -> Observed(WeatherKind.CLOUDS, "Переменная облачность", 1f)
+                "BKN" -> Observed(WeatherKind.CLOUDS, "Облачно", 1f)
+                "OVC", "OVX", "VV" -> Observed(WeatherKind.CLOUDS, "Пасмурно", 1f)
+                else -> Observed(WeatherKind.UNKNOWN, "", 1f)
+            }
+        }
+    }
+
+    /** Подпись осадков для шапки по типу и описанию. */
+    fun precipLabel(kind: WeatherKind, description: String): String = when (kind) {
+        WeatherKind.RAIN, WeatherKind.SNOW, WeatherKind.SLEET, WeatherKind.STORM -> description.lowercase()
+        else -> ""
+    }
+
+    /** Солнце над горизонтом (с учётом рефракции) — день/ночь без запроса в сеть. */
+    fun isDaylight(lat: Double, lon: Double, timeMs: Long): Boolean {
+        val d = timeMs / 86_400_000.0 + 2440587.5 - 2451545.0 // дни от J2000
+        val g = Math.toRadians((357.529 + 0.98560028 * d) % 360)
+        val q = (280.459 + 0.98564736 * d) % 360
+        val l = Math.toRadians(q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g))
+        val e = Math.toRadians(23.439 - 0.00000036 * d)
+        val dec = Math.asin(Math.sin(e) * Math.sin(l))
+        val ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l))
+        val gmst = (18.697374558 + 24.06570982441908 * d) % 24
+        val ha = Math.toRadians(((gmst * 15 + lon) - Math.toDegrees(ra) + 720) % 360)
+        val phi = Math.toRadians(lat)
+        val alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(ha))
+        return Math.toDegrees(alt) > -0.833
+    }
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -142,6 +231,8 @@ class WeatherRepository private constructor(context: Context) {
         val fetchedAt = prefs.getLong("fetched_at", 0L)
         val kind = WeatherKind.valueOf(prefs.getString("kind", null) ?: return@runCatching null)
         val description = prefs.getString("description", null)
+        // Кэш старого формата (до 2.27, только модель) не используем — сразу запросим фактическую погоду
+        if (!prefs.contains("precip_label")) return@runCatching null
         if (kind == WeatherKind.UNKNOWN || description.isNullOrBlank() ||
             !WeatherPolicy.fresh(fetchedAt, System.currentTimeMillis())
         ) null
@@ -150,6 +241,8 @@ class WeatherRepository private constructor(context: Context) {
             prefs.getInt("temperature", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE },
             prefs.getBoolean("daylight", false), fetchedAt,
             prefs.getFloat("precipitation", 0f).toDouble(),
+            prefs.getFloat("intensity", 1f),
+            prefs.getString("precip_label", null) ?: "",
         )
     }.getOrNull()
 
@@ -188,6 +281,8 @@ class WeatherRepository private constructor(context: Context) {
                 .putBoolean("daylight", result.daylight)
                 .putLong("fetched_at", result.fetchedAt)
                 .putFloat("precipitation", result.precipitation.toFloat())
+                .putFloat("intensity", result.intensity)
+                .putString("precip_label", result.precipLabel)
                 .apply()
             mutable.update { it.copy(snapshot = result, failed = false, stale = false) }
         } catch (c: CancellationException) {
@@ -200,30 +295,75 @@ class WeatherRepository private constructor(context: Context) {
         }
     }
 
-    private fun fetch(): WeatherSnapshot {
-        val conn = (URL(SOURCE_URL).openConnection() as HttpURLConnection).apply {
+    /**
+     * Сначала — фактическая погода: сводка METAR аэропорта Гомель (UMGG), измерения каждые 30 минут.
+     * Если сводки нет или она устарела — модель Open-Meteo.
+     */
+    private fun fetch(): WeatherSnapshot =
+        runCatching { fetchObserved() }.getOrNull() ?: fetchModel()
+
+    private fun readJson(url: String): String {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 15_000
-            setRequestProperty("User-Agent", "Burt-Android")
+            setRequestProperty("User-Agent", "Burt-Android (github.com/gomelbelarus/Kucha)")
         }
         try {
             check(conn.responseCode == 200) { "HTTP ${conn.responseCode}" }
-            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val current = json.getJSONObject("current")
-            val (kind, description) = WeatherPolicy.classify(current.getInt("weather_code"))
-            check(kind != WeatherKind.UNKNOWN) { "unknown weather code" }
-            val temperature = current.optDouble("temperature_2m", Double.NaN)
-                .takeIf { !it.isNaN() }?.roundToInt()
-            val daylight = current.optInt("is_day", 0) == 1
-            val precipitation = current.optDouble("precipitation", 0.0).takeIf { !it.isNaN() } ?: 0.0
-            return WeatherSnapshot(kind, description, temperature, daylight, System.currentTimeMillis(), precipitation)
+            return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {
             conn.disconnect()
         }
     }
 
+    private fun fetchObserved(): WeatherSnapshot {
+        val arr = org.json.JSONArray(readJson(METAR_URL))
+        check(arr.length() > 0) { "no METAR" }
+        val m = arr.getJSONObject(0)
+        val obsMs = m.optLong("obsTime", 0L) * 1000L
+        val now = System.currentTimeMillis()
+        check(obsMs > 0 && now - obsMs in -600_000L..WeatherPolicy.METAR_MAX_AGE_MS) { "stale METAR" }
+        check(m.has("temp") && !m.isNull("temp")) { "no temp" }
+        val temperature = m.getDouble("temp").roundToInt()
+        val o = WeatherPolicy.observed(m.optString("wxString", ""), m.optString("cover", ""))
+        check(o.kind != WeatherKind.UNKNOWN) { "unknown METAR weather" }
+        return WeatherSnapshot(
+            o.kind, o.description, temperature,
+            WeatherPolicy.isDaylight(LAT, LON, now), now,
+            precipitation = 0.0,
+            intensity = o.intensity,
+            precipLabel = WeatherPolicy.precipLabel(o.kind, o.description),
+        )
+    }
+
+    private fun fetchModel(): WeatherSnapshot {
+        val current = JSONObject(readJson(SOURCE_URL)).getJSONObject("current")
+        val code = current.getInt("weather_code")
+        var (kind, description) = WeatherPolicy.classify(code)
+        check(kind != WeatherKind.UNKNOWN) { "unknown weather code" }
+        val temperature = current.optDouble("temperature_2m", Double.NaN)
+            .takeIf { !it.isNaN() }?.roundToInt()
+        val daylight = current.optInt("is_day", 0) == 1
+        val precipitation = current.optDouble("precipitation", 0.0).takeIf { !it.isNaN() } ?: 0.0
+        // Код погоды модели почасовой: «морось» при 0 мм осадков сейчас — на деле просто пасмурно
+        if (kind in setOf(WeatherKind.RAIN, WeatherKind.SNOW, WeatherKind.SLEET) && precipitation < 0.02) {
+            kind = WeatherKind.CLOUDS; description = "Пасмурно"
+        }
+        return WeatherSnapshot(
+            kind, description, temperature, daylight, System.currentTimeMillis(), precipitation,
+            intensity = WeatherPolicy.intensity(code),
+            precipLabel = WeatherPolicy.precipLabel(kind, description),
+        )
+    }
+
     companion object {
-        /** Гомель: текущая температура, код погоды, день/ночь. */
+        const val LAT = 52.4345
+        const val LON = 30.9754
+
+        /** Фактическая погода: METAR аэропорта Гомель (UMGG), JSON без ключа. */
+        const val METAR_URL = "https://aviationweather.gov/api/data/metar?ids=UMGG&format=json"
+
+        /** Запасной источник — модель Open-Meteo (Гомель): температура, код погоды, день/ночь. */
         const val SOURCE_URL = "https://api.open-meteo.com/v1/forecast?latitude=52.4345&longitude=30.9754" +
             "&current=temperature_2m,weather_code,is_day,precipitation&timezone=Europe%2FMinsk"
 
@@ -234,14 +374,16 @@ class WeatherRepository private constructor(context: Context) {
     }
 }
 
-/** Подпись осадков: «без осадков», «снег 0,3 мм» … */
+/** Подпись осадков: «без осадков», «морось», «снег 0,3 мм» … */
 fun WeatherSnapshot.precipitationLabel(): String {
-    val name = when (kind) {
-        WeatherKind.RAIN -> "дождь"
-        WeatherKind.SNOW -> "снег"
-        WeatherKind.SLEET -> "мокрый снег"
-        WeatherKind.STORM -> "гроза"
-        else -> return "без осадков"
+    val name = precipLabel.ifBlank {
+        when (kind) {
+            WeatherKind.RAIN -> "дождь"
+            WeatherKind.SNOW -> "снег"
+            WeatherKind.SLEET -> "мокрый снег"
+            WeatherKind.STORM -> "гроза"
+            else -> return "без осадков"
+        }
     }
     return if (precipitation >= 0.05) name + " " + String.format(java.util.Locale.forLanguageTag("ru"), "%.1f", precipitation) + " мм" else name
 }
@@ -306,6 +448,11 @@ fun WeatherEffectsLayer(modifier: Modifier = Modifier, forced: WeatherKind? = nu
         )
     }
     val drift by animateFloatAsState(if (kind == WeatherKind.STORM) 1f else 0f, tween(2400), label = "wind")
+    // Морось и слабые осадки — реже и прозрачнее
+    val intensity by animateFloatAsState(
+        if (forced != null) 1f else (weather.snapshot?.intensity ?: 1f).coerceIn(0.2f, 1f),
+        tween(1800), label = "intensity",
+    )
     val tint by animateColorAsState(weatherTint(kind, daylight, dark), tween(1800), label = "tint")
     val foreground = MaterialTheme.colorScheme.onSurfaceVariant
     val seconds = remember { mutableFloatStateOf(0f) }
@@ -347,10 +494,12 @@ fun WeatherEffectsLayer(modifier: Modifier = Modifier, forced: WeatherKind? = nu
         val t = seconds.floatValue
         fun weight(type: WeatherKind) = weights.getValue(type).value.coerceIn(0f, 1f)
 
-        val rain = (weight(WeatherKind.RAIN) + weight(WeatherKind.STORM) + 0.5f * weight(WeatherKind.SLEET)).coerceIn(0f, 1f)
-        val snow = (weight(WeatherKind.SNOW) + 0.65f * weight(WeatherKind.SLEET)).coerceIn(0f, 1f)
+        val rain = (weight(WeatherKind.RAIN) + weight(WeatherKind.STORM) + 0.5f * weight(WeatherKind.SLEET)).coerceIn(0f, 1f) * (0.45f + 0.55f * intensity)
+        val snow = (weight(WeatherKind.SNOW) + 0.65f * weight(WeatherKind.SLEET)).coerceIn(0f, 1f) * (0.5f + 0.5f * intensity)
+        val drops = (particles.size * (0.3f + 0.7f * intensity)).toInt().coerceIn(12, particles.size)
+        val flakes = (34 * (0.4f + 0.6f * intensity)).toInt().coerceIn(10, 34)
         if (rain > 0.001f) {
-            particles.forEachIndexed { index, p ->
+            particles.take(drops).forEachIndexed { index, p ->
                 val y = ((p.y + t * 0.22f * p.speed) % 1f) * (size.height + 24.dp.toPx()) - 12.dp.toPx()
                 val x = ((p.x + t * (0.012f + drift * 0.008f)) % 1f) * size.width
                 val length = (6f + p.size * 5f).dp.toPx()
@@ -362,7 +511,7 @@ fun WeatherEffectsLayer(modifier: Modifier = Modifier, forced: WeatherKind? = nu
             }
         }
         if (snow > 0.001f) {
-            particles.take(34).forEach { p ->
+            particles.take(flakes).forEach { p ->
                 val y = ((p.y + t * 0.028f * p.speed) % 1f) * (size.height + 12.dp.toPx()) - 6.dp.toPx()
                 val x = (p.x * size.width + sin(t * 0.35f + p.phase) * (8f + p.size * 7f).dp.toPx() + size.width) % size.width
                 drawCircle(
