@@ -368,7 +368,7 @@ fun BulkDetailPane(
                         BulkTotalCard(pile, compact = true)
                         ProductCard(pile, store, compact = true)
                     }
-                    Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1.5f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         DimensionsCard(pile, store, compact = true)
                     }
                 }
@@ -523,23 +523,24 @@ private fun DimensionsCard(pile: BulkPile, store: BulkStore, compact: Boolean = 
                     value = pile.length, label = "длина",
                     onValueChange = { store.setLength(pile.id, it) },
                     imeAction = ImeAction.Next, onIme = { focusManager.moveFocus(FocusDirection.Next) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f), compact = compact,
                 )
                 DecimalField(
                     value = pile.width, label = "ширина",
                     onValueChange = { store.setWidth(pile.id, it) },
                     imeAction = ImeAction.Next, onIme = { focusManager.moveFocus(FocusDirection.Next) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f), compact = compact,
                 )
                 DecimalField(
                     value = pile.height, label = "высота",
                     onValueChange = { store.setHeight(pile.id, it) },
                     imeAction = ImeAction.Done, onIme = { focusManager.clearFocus() },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f), compact = compact,
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
+            // В ландшафте места мало — формулу показываем только в портрете
+            if (!compact) Spacer(Modifier.height(10.dp))
+            if (!compact) Text(
                 "Бурт с равными откосами: V = H·B·(3L − B) / 6, при L = B — пирамида L·B·H / 3. Масса = V × ρ.",
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant.copy(alpha = if (Kc.light) 0.85f else 0.7f),
@@ -591,7 +592,7 @@ private fun ProductCard(pile: BulkPile, store: BulkStore, compact: Boolean = fal
                         Column(Modifier.weight(1f)) {
                             Text(
                                 if (custom) "своё значение ρ" else pile.product.title,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -671,14 +672,16 @@ private fun DecimalField(
     suffix: String = "м",
     intDigits: Int = 3,
     fracDigits: Int = 2,
+    compact: Boolean = false,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = { onValueChange(filterDecimal(it, intDigits, fracDigits)) },
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        suffix = { Text(suffix, style = MaterialTheme.typography.bodyMedium) },
+        // В ландшафте поля узкие: единица «м» — в подписи карточки, а не в каждом поле
+        suffix = if (compact && suffix == "м") null else ({ Text(suffix, style = MaterialTheme.typography.bodyMedium) }),
         singleLine = true,
-        textStyle = MaterialTheme.typography.titleLarge,
+        textStyle = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
         shape = RoundedCornerShape(16.dp),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
         keyboardActions = KeyboardActions(onAny = { onIme() }),
