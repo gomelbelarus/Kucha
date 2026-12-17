@@ -1,6 +1,14 @@
 package by.kucha.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.TextFieldLabelPosition
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.placeCursorAtEnd
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.animation.AnimatedContent
@@ -69,7 +77,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -368,7 +375,7 @@ fun BulkDetailPane(
                     title = {
                         Column {
                             Text(pile.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Сыпучий продукт", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Сыпучий продукт", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     },
                     navigationIcon = nav,
@@ -380,7 +387,7 @@ fun BulkDetailPane(
             } else {
                 MediumFlexibleTopAppBar(
                     title = { Text(pile.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    subtitle = { Text("Сыпучий продукт") },
+                    subtitle = { Text("Сыпучий продукт", maxLines = 1) },
                     navigationIcon = nav,
                     actions = actions,
                     scrollBehavior = scrollBehavior,
@@ -499,7 +506,7 @@ private fun BulkTotalCard(pile: BulkPile, modifier: Modifier = Modifier, compact
                 )
             }
             Column(Modifier.padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 16.dp else 18.dp)) {
-                Text("Всего в бурте", style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+                Text("Всего в бурте", style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, maxLines = 1)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         shown,
@@ -520,7 +527,7 @@ private fun BulkTotalCard(pile: BulkPile, modifier: Modifier = Modifier, compact
                 }
                 Spacer(Modifier.height(if (compact) 0.dp else 2.dp))
                 AnimatedContent(caption, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "cap") {
-                    Text(it, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge)
+                    Text(it, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, maxLines = 1)
                 }
             }
         }
@@ -547,11 +554,12 @@ private fun DimensionsCard(pile: BulkPile, store: BulkStore, compact: Boolean = 
                     SandGlyph(scheme.onSecondaryContainer, Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
+                // Заголовок и подпись под ним — по центру, подпись выровнена по надписи сверху
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     AnimatedContent(title, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "dimTitle") {
-                        Text(it, style = MaterialTheme.typography.titleMedium)
+                        Text(it, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, maxLines = 1)
                     }
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 AnimatedVisibility(pile.volume > 0, enter = fadeIn(), exit = fadeOut()) {
                     Text(
@@ -560,6 +568,7 @@ private fun DimensionsCard(pile: BulkPile, store: BulkStore, compact: Boolean = 
                         fontWeight = FontWeight.Bold,
                         color = scheme.primary,
                         modifier = Modifier.padding(start = 8.dp),
+                        maxLines = 1,
                     )
                 }
             }
@@ -603,7 +612,8 @@ private fun DimensionsCard(pile: BulkPile, store: BulkStore, compact: Boolean = 
 }
 
 /**
- * Пояснение под карточкой продукта: формула расчёта и источник данных.
+ * «Методика расчёта» под карточкой продукта: формулы и источник данных — компактно, чтобы окно бурта
+ * помещалось на экран без прокрутки.
  * Без фона карточки — спокойный вспомогательный текст, чтобы не спорить с полями ввода.
  */
 @Composable
@@ -618,31 +628,16 @@ private fun BulkFormulaNote(compact: Boolean = false) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
-            .padding(horizontal = 18.dp, vertical = if (compact) 12.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 16.dp, vertical = if (compact) 10.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("Как считается", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
-        Text(
-            "Бурт — усечённая пирамида: плоская площадка сверху, откосы со всех четырёх сторон " +
-                "под углом естественного откоса KCl ≈ $deg°.",
-            style = body, color = dim,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("r = H / tg $deg° ≈ 1,73 · H — заложение откоса", style = mono)
-            Text("l = L − 2r,  b = B − 2r — площадка сверху", style = mono)
-            Text("V = H / 6 · (L·B + l·b + (L + l)(B + b))", style = mono)
-            Text("m = V × ρ", style = mono)
-        }
-        Text(
-            "Если при такой высоте площадки нет (B ≤ 2r), откосы круче $deg° и бурт считается с гребнем: " +
-                "V = H · B · (3L − B) / 6.",
-            style = body, color = dim,
-        )
-        Text(
-            "Насыпная плотность ρ и угол откоса — средние значения по данным ОАО «Беларуськалий». " +
-                "Для точного расчёта по паспорту партии выберите «введите своё значение ρ».",
-            style = body, color = dim,
-        )
+        Text("Методика расчёта", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface, maxLines = 1)
+        Text("Усечённая пирамида, откосы KCl ≈ $deg° со всех сторон.", style = body, color = dim, maxLines = 1)
+        // Формулы — по одной строке; на узком экране шрифт сам уменьшится
+        Text("r = H / tg $deg° ≈ 1,73·H,   l = L − 2r,   b = B − 2r", style = mono, maxLines = 1)
+        Text("V = H/6 · (L·B + l·b + (L + l)(B + b)),   m = V × ρ", style = mono, maxLines = 1)
+        Text("Нет площадки (B ≤ 2r) — гребень: V = H·B·(3L − B) / 6", style = body, color = dim, maxLines = 1)
+        Text("ρ и угол откоса — средние значения по данным ОАО «Беларуськалий».", style = body, color = dim)
     }
 }
 
@@ -666,6 +661,7 @@ private fun ProductCard(pile: BulkPile, store: BulkStore, compact: Boolean = fal
                 "Продукт",
                 style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 8.dp),
+                maxLines = 1,
             )
             Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
             Box {
@@ -713,10 +709,10 @@ private fun ProductCard(pile: BulkPile, store: BulkStore, compact: Boolean = fal
                         DropdownMenuItem(
                             text = {
                                 Column {
-                                    Text(p.title, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                                    Text(p.title, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
                                     if (p != BulkProduct.CUSTOM) {
                                         // Середина диапазона «Беларуськалия», в скобках — сам диапазон
-                                        Text("ρ ${fmtDec(p.rho)} т/м³ (${p.range})", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                                        Text("ρ ${fmtDec(p.rho)} т/м³ (${p.range})", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
                                     }
                                 }
                             },
@@ -758,6 +754,11 @@ private fun ProductCard(pile: BulkPile, store: BulkStore, compact: Boolean = fal
     }
 }
 
+/**
+ * Поле ввода числа: подпись («длина», «ширина», «высота», «плотность ρ») и само число — по центру поля.
+ * Подпись сначала стоит посередине пустого поля, при вводе плавно поднимается на рамку — тоже по центру.
+ * Фильтр ввода (цифры и одна запятая) работает прямо в поле, поэтому быстрый ввод не теряет символы.
+ */
 @Composable
 private fun DecimalField(
     value: String,
@@ -766,23 +767,46 @@ private fun DecimalField(
     imeAction: ImeAction,
     onIme: () -> Unit,
     modifier: Modifier = Modifier,
-    suffix: String = "м",
+    suffix: String? = null,
     intDigits: Int = 3,
     fracDigits: Int = 2,
     compact: Boolean = false,
 ) {
+    val state = androidx.compose.foundation.text.input.rememberTextFieldState(value)
+    val currentValue by rememberUpdatedState(value)
+    val currentOnChange by rememberUpdatedState(onValueChange)
+    // Значение сменилось снаружи (другой бурт, выбор продукта) — показываем его в поле
+    LaunchedEffect(value) {
+        if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
+    }
+    // Ввод пользователя — в хранилище
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { if (it != currentValue) currentOnChange(it) }
+    }
+    val filter = remember(intDigits, fracDigits) {
+        InputTransformation {
+            val raw = asCharSequence().toString()
+            val clean = filterDecimal(raw, intDigits, fracDigits)
+            if (clean != raw) { replace(0, length, clean); placeCursorAtEnd() }
+        }
+    }
+    val centered = TextFieldLabelPosition.Attached(
+        minimizedAlignment = Alignment.CenterHorizontally,
+        expandedAlignment = Alignment.CenterHorizontally,
+    )
     OutlinedTextField(
-        value = value,
-        onValueChange = { onValueChange(filterDecimal(it, intDigits, fracDigits)) },
-        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        // В ландшафте поля узкие: единица «м» — в подписи карточки, а не в каждом поле
-        suffix = if (compact && suffix == "м") null else ({ Text(suffix, style = MaterialTheme.typography.bodyMedium) }),
-        singleLine = true,
-        textStyle = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-        shape = RoundedCornerShape(16.dp),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
-        keyboardActions = KeyboardActions(onAny = { onIme() }),
+        state = state,
         modifier = modifier,
+        textStyle = (if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
+            .copy(textAlign = TextAlign.Center),
+        labelPosition = centered,
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) },
+        suffix = if (suffix != null) ({ Text(suffix, style = MaterialTheme.typography.bodyMedium, maxLines = 1) }) else null,
+        inputTransformation = filter,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
+        onKeyboardAction = { onIme() },
+        lineLimits = TextFieldLineLimits.SingleLine,
+        shape = RoundedCornerShape(16.dp),
     )
 }
 

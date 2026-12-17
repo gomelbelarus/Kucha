@@ -47,7 +47,6 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -333,6 +332,7 @@ private fun SheetPage(title: String, onBack: (() -> Unit)?, content: @Composable
                 title.uppercase(Locale.getDefault()),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.padding(start = if (onBack == null) 16.dp else 0.dp),
+                maxLines = 1,
             )
         }
         content()
@@ -356,7 +356,7 @@ private fun SettingsRow(title: String, subtitle: String? = null, onClick: () -> 
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -384,7 +384,7 @@ private fun UpdateRow(state: UpdateState, onCheck: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("Проверить обновления", style = MaterialTheme.typography.titleMedium)
+        Text("Проверить обновления", style = MaterialTheme.typography.titleMedium, maxLines = 1)
         AnimatedContent(subtitle, transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(300)) }, label = "updSub") {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -496,7 +496,7 @@ private fun ChoiceCard(
         ) {
             preview?.invoke()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Box(Modifier.size(24.dp).background(dot, CircleShape), contentAlignment = Alignment.Center) {
                     androidx.compose.animation.AnimatedVisibility(
                         selected,

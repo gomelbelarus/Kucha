@@ -59,7 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -761,19 +760,20 @@ private fun BulkDemo(active: Boolean) {
                 border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.6f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     AnimatedContent(needBase, label = "hint") { nb ->
                         Text(
                             if (nb) "укажите параметры бурта в метрах" else "Размеры бурта",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DemoField("длина, м", lText, lFocus && cursorOn, lFocus, Modifier.weight(1f).target(tg, "l"))
-                        DemoField("ширина, м", wText, wFocus && cursorOn, wFocus, Modifier.weight(1f).target(tg, "w"))
-                        DemoField("высота, м", hText, hFocus && cursorOn, hFocus, Modifier.weight(1f).target(tg, "h"))
+                        DemoField("длина", lText, lFocus && cursorOn, lFocus, Modifier.weight(1f).target(tg, "l"))
+                        DemoField("ширина", wText, wFocus && cursorOn, wFocus, Modifier.weight(1f).target(tg, "w"))
+                        DemoField("высота", hText, hFocus && cursorOn, hFocus, Modifier.weight(1f).target(tg, "h"))
                     }
                 }
             }
@@ -863,11 +863,12 @@ private fun DemoField(label: String, value: String, cursor: Boolean, focused: Bo
             .height(52.dp)
             .border(if (focused) 2.dp else 1.dp, if (focused) scheme.primary else scheme.outline, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = Alignment.Center,
     ) {
-        Column {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = if (focused) scheme.primary else scheme.onSurfaceVariant)
-            Text(value + if (cursor) "|" else "", style = MaterialTheme.typography.titleMedium)
+        // Как в приложении: подпись и число — по центру поля
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = if (focused) scheme.primary else scheme.onSurfaceVariant, maxLines = 1)
+            Text(value + if (cursor) "|" else "", style = MaterialTheme.typography.titleMedium, maxLines = 1)
         }
     }
 }

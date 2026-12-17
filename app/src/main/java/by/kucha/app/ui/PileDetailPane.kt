@@ -52,7 +52,6 @@ import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -139,7 +138,7 @@ fun PileDetailPane(
                     title = {
                         Column {
                             Text(pile.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Бурт в 2 яруса", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Бурт в 2 яруса", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     },
                     navigationIcon = nav,
@@ -151,7 +150,7 @@ fun PileDetailPane(
             } else {
                 MediumFlexibleTopAppBar(
                     title = { Text(pile.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    subtitle = { Text("Бурт в 2 яруса") },
+                    subtitle = { Text("Бурт в 2 яруса", maxLines = 1) },
                     navigationIcon = nav,
                     actions = actions,
                     scrollBehavior = scrollBehavior,
@@ -278,7 +277,7 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
             Column(
                 Modifier.padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 16.dp else 24.dp)
             ) {
-                Text("Всего в бурте", style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+                Text("Всего в бурте", style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, maxLines = 1)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         shown,
@@ -301,6 +300,7 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
                 Text(
                     containersLabel(pile.totalContainers),
                     style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
                 )
             }
         }
@@ -337,14 +337,14 @@ internal fun RowHeader(title: String, subtitle: String, trailing: String, badge:
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(36.dp).clip(MaterialShapes.Cookie4Sided.toShape()).background(scheme.secondaryContainer))
-            Text(badge, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = scheme.onSecondaryContainer)
+            Text(badge, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = scheme.onSecondaryContainer, maxLines = 1)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(trailing, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.primary)
+        Text(trailing, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.primary, maxLines = 1)
     }
 }
 
@@ -404,7 +404,7 @@ private fun TopRowCard(pile: Pile, modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Верхний ряд", style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant)
+                Text("Верхний ряд", style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant, maxLines = 1)
                 Text(
                     "${fmt(pile.topLength)} × ${fmt(pile.topWidth)} = ${fmt(pile.topCount)} конт. · авто",
                     style = MaterialTheme.typography.bodySmall,
@@ -418,6 +418,7 @@ private fun TopRowCard(pile: Pile, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurfaceVariant,
+                maxLines = 1,
             )
         }
     }
@@ -435,6 +436,7 @@ private fun MassCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolean
                 "Масса контейнера",
                 style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 8.dp),
+                maxLines = 1,
             )
             Spacer(Modifier.height(if (compact) 10.dp else 12.dp))
             // Expressive «соединённая» группа переключателей
@@ -465,7 +467,7 @@ private fun MassCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolean
                                 Spacer(Modifier.width(8.dp))
                             }
                         }
-                        Text("${fmt(option)} т", style = MaterialTheme.typography.titleMedium)
+                        Text("${fmt(option)} т", style = MaterialTheme.typography.titleMedium, maxLines = 1)
                     }
                 }
             }

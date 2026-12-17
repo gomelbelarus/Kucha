@@ -58,7 +58,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.toShape
@@ -350,9 +349,9 @@ internal fun SummaryCardContent(
             }
         } else {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
-                Text(title, style = MaterialTheme.typography.labelLarge)
-                Text("$shown т", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
-                Text(caption, style = MaterialTheme.typography.bodyMedium)
+                Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text("$shown т", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(caption, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
             }
         }
     }
@@ -488,6 +487,7 @@ private fun PileCard(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (selected) scheme.onPrimary else scheme.onPrimaryContainer,
+                        maxLines = 1,
                     )
                 }
                 Spacer(Modifier.width(16.dp))
@@ -507,6 +507,7 @@ private fun PileCard(
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (selected) Color.Unspecified else scheme.primary,
+                    maxLines = 1,
                 )
             }
         }
@@ -521,7 +522,7 @@ private fun PileCard(
             val appear = remember { Animatable(0f) }
             LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = 320f)) }
             DropdownMenuItem(
-                text = { Text("Переименовать?", fontWeight = FontWeight.Medium) },
+                text = { Text("Переименовать?", fontWeight = FontWeight.Medium, maxLines = 1) },
                 leadingIcon = {
                     Icon(
                         Icons.Filled.Edit,
@@ -537,7 +538,7 @@ private fun PileCard(
                 },
             )
             DropdownMenuItem(
-                text = { Text("Удалить") },
+                text = { Text("Удалить", maxLines = 1) },
                 leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                 onClick = { haptics.confirm(); menu = false; onDelete() },
                 modifier = Modifier.graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) },
@@ -585,7 +586,7 @@ internal fun EmptyList(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Как в GomelBus: заголовок заглавными, подсказка — строчными
-        Text("БУРТОВ ПОКА НЕТ", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text("БУРТОВ ПОКА НЕТ", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 1)
         Spacer(Modifier.height(6.dp))
         Text(
             "нажмите «новый бурт», чтобы начать расчёт",
