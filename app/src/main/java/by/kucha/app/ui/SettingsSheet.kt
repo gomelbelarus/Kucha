@@ -66,6 +66,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import by.kucha.app.ui.theme.AppThemeMode
@@ -94,7 +96,8 @@ fun SettingsButton(modifier: Modifier = Modifier) {
         onClick = {
             haptics.tap()
             open = true
-            scope.launch { spin.animateTo(spin.value + 180f, spring(dampingRatio = 0.55f, stiffness = 260f)) }
+            // Плавный поворот шестерёнки: без пружины и рывков
+            scope.launch { spin.animateTo(spin.value + 180f, tween(720, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
         },
         shapes = IconButtonDefaults.shapes(),
         modifier = modifier.size(40.dp),
@@ -106,6 +109,57 @@ fun SettingsButton(modifier: Modifier = Modifier) {
         )
     }
     if (open) SettingsSheet(onDismiss = { open = false })
+}
+
+/**
+ * Переключатель режима (под кнопкой настроек). В режиме контейнеров — значок бурта сыпучего продукта,
+ * в режиме «Сыпучий продукт» — значок контейнеров. По нажатию значок плавно переворачивается
+ * (как карточка, вокруг вертикальной оси), затем окно приложения гаснет и проявляется в другом режиме.
+ */
+@Composable
+fun ModeToggleButton(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val modeStore = remember(context) { AppModeStore.get(context) }
+    // Режим, в котором показана эта кнопка (у каждого режима своё окно и своя кнопка)
+    val bulk = remember { modeStore.bulk.value }
+    val flip = remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    val back = flip.value >= 90f
+    // Лицевая сторона — режим, в который переключит кнопка; оборотная — значок текущего после переворота
+    val showSand = if (back) bulk else !bulk
+    FilledTonalIconButton(
+        onClick = {
+            if (busy) return@FilledTonalIconButton
+            busy = true
+            haptics.confirm()
+            scope.launch {
+                flip.animateTo(90f, tween(240, easing = androidx.compose.animation.core.FastOutLinearInEasing))
+                haptics.tick()
+                flip.animateTo(180f, tween(340, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                kotlinx.coroutines.delay(90)
+                modeStore.setBulk(!bulk)
+            }
+        },
+        shapes = IconButtonDefaults.shapes(),
+        modifier = modifier
+            .size(40.dp)
+            .semantics { contentDescription = if (bulk) "Режим: контейнеры" else "Режим: сыпучий продукт" },
+    ) {
+        val tint = androidx.compose.material3.LocalContentColor.current
+        Box(
+            Modifier
+                .size(24.dp)
+                .graphicsLayer {
+                    rotationY = if (back) flip.value - 180f else flip.value
+                    cameraDistance = 14f * density
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (showSand) SandGlyph(tint, Modifier.size(24.dp)) else CubesGlyph(tint, Modifier.size(21.dp))
+        }
+    }
 }
 
 /**
@@ -179,8 +233,6 @@ fun SettingsSheet(onDismiss: () -> Unit) {
     val update by UpdateController.state.collectAsState()
     var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
     var manualCheck by remember { mutableStateOf(false) }
-    val modeStore = remember(context) { AppModeStore.get(context) }
-    val bulk by modeStore.bulk.collectAsState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
@@ -216,16 +268,6 @@ fun SettingsSheet(onDismiss: () -> Unit) {
             ) {
                 when (p) {
                     SettingsPage.MAIN -> {
-                        // Самый верхний пункт: «СЫПУЧИЙ ПРОДУКТ» (в этом режиме — возврат к контейнерам).
-                        // Шторка уезжает вниз, затем окно приложения плавно гаснет и проявляется новое.
-                        ModeCard(bulk) {
-                            haptics.confirm()
-                            scope.launch {
-                                runCatching { sheetState.hide() }
-                                onDismiss()
-                                modeStore.setBulk(!bulk)
-                            }
-                        }
                         Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                                 SettingsRow("Тема приложения", mode.title) { haptics.tap(); page = SettingsPage.THEME }
@@ -247,53 +289,6 @@ fun SettingsSheet(onDismiss: () -> Unit) {
                     }
                 }
             }
-        }
-    }
-}
-
-/** Карточка переключения режима: «СЫПУЧИЙ ПРОДУКТ» ⇄ «КОНТЕЙНЕРЫ». */
-@Composable
-private fun ModeCard(bulk: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val light = scheme.surface.luminance() > 0.5f
-    val container = if (light) scheme.primary else scheme.primaryContainer
-    val content = if (light) scheme.onPrimary else scheme.onPrimaryContainer
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = container,
-        contentColor = content,
-        border = BorderStroke(1.5.dp, content.copy(alpha = if (light) 0.55f else 0.4f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape())
-                        .background(content.copy(alpha = 0.16f))
-                )
-                if (bulk) CubesGlyph(content, Modifier.size(26.dp)) else SandGlyph(content, Modifier.size(28.dp))
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    if (bulk) "КОНТЕЙНЕРЫ" else "СЫПУЧИЙ ПРОДУКТ",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.6.sp,
-                )
-                Text(
-                    if (bulk) "вернуться к расчёту бурта из контейнеров" else "масса бурта по длине, ширине, высоте и плотности",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = content.copy(alpha = 0.8f),
-                )
-            }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
         }
     }
 }

@@ -198,7 +198,12 @@ fun PileListPane(
                     .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
             ) {
                 UpdateHeader(title = "Бурт", piles = piles, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
-                SummaryCard(piles, Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp), compact = true)
+                // Переключатель режима — под кнопкой настроек, справа от итога
+                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
+                    SummaryCard(piles, Modifier.weight(1f), compact = true)
+                    Spacer(Modifier.width(8.dp))
+                    ModeToggleButton()
+                }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
@@ -232,7 +237,11 @@ fun PileListPane(
                     Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp)) {
                         UpdateHeader(piles = piles)
                         Spacer(Modifier.height(4.dp))
-                        PyramidHeader(Modifier.align(Alignment.CenterHorizontally))
+                        Box(Modifier.fillMaxWidth()) {
+                            PyramidHeader(Modifier.align(Alignment.TopCenter))
+                            // Переключатель режима — прямо под кнопкой настроек
+                            ModeToggleButton(Modifier.align(Alignment.TopEnd))
+                        }
                     }
                 }
                 item(key = "summary") {

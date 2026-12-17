@@ -104,7 +104,8 @@ tap_node b0 content-desc "Настройки" 990 209; shot settings 3
 adb shell screenrecord --time-limit 8 /sdcard/bulk.mp4 &
 REC=$!
 sleep 1
-tap_node b1 text "СЫПУЧИЙ ПРОДУКТ" 540 1500
+adb shell input keyevent 4; sleep 2
+tap_node b1 content-desc "Режим: сыпучий продукт" 990 330
 adb exec-out screencap -p > $OUT/bulk-t0.png
 sleep 0.5; adb exec-out screencap -p > $OUT/bulk-t1.png
 sleep 0.7; adb exec-out screencap -p > $OUT/bulk-t2.png

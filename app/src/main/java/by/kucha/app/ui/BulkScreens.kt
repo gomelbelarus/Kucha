@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -204,11 +205,15 @@ fun BulkListPane(
                         .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
                 ) {
                     UpdateHeader(title = "Бурт", bulk = piles, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
-                    SummaryCardContent(
-                        count = piles.size, total = total, caption = BULK_CAPTION,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
-                        compact = true, format = { fmtTons(it) },
-                    )
+                    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
+                        SummaryCardContent(
+                            count = piles.size, total = total, caption = BULK_CAPTION,
+                            modifier = Modifier.weight(1f),
+                            compact = true, format = { fmtTons(it) },
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        ModeToggleButton()
+                    }
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
@@ -232,7 +237,11 @@ fun BulkListPane(
                         Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp)) {
                             UpdateHeader(bulk = piles)
                             Spacer(Modifier.height(4.dp))
-                            SandPyramidHeader(Modifier.align(Alignment.CenterHorizontally))
+                            Box(Modifier.fillMaxWidth()) {
+                                SandPyramidHeader(Modifier.align(Alignment.TopCenter))
+                                // Переключатель режима — прямо под кнопкой настроек
+                                ModeToggleButton(Modifier.align(Alignment.TopEnd))
+                            }
                         }
                     }
                     item(key = "summary") {
@@ -312,6 +321,19 @@ fun BulkDetailPane(
     var showRename by rememberSaveable { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
     val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+
+    // Клавиатура открыта — заголовок плавно сворачивается, чтобы карточки «Размеры» и «Продукт»
+    // оставались над клавиатурой; закрыта — разворачивается обратно (если список не прокручен)
+    val imeOpen = imeBottom > 0.dp
+    LaunchedEffect(imeOpen) {
+        if (compactHeight) return@LaunchedEffect
+        val st = scrollBehavior.state
+        val atTop = gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
+        if (!imeOpen && !atTop) return@LaunchedEffect
+        val target = if (imeOpen) st.heightOffsetLimit else 0f
+        androidx.compose.animation.core.animate(st.heightOffset, target, animationSpec = tween(280)) { v, _ -> st.heightOffset = v }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -371,11 +393,13 @@ fun BulkDetailPane(
                     }
                     Column(Modifier.weight(1.5f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         DimensionsCard(pile, store, compact = true)
+                        BulkFormulaNote(compact = true)
                     }
                 }
             }
         } else {
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Adaptive(minSize = 340.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -389,6 +413,8 @@ fun BulkDetailPane(
                 item(key = "hero", span = { GridItemSpan(maxLineSpan) }) { BulkTotalCard(pile) }
                 item(key = "dims") { DimensionsCard(pile, store) }
                 item(key = "product") { ProductCard(pile, store) }
+                // Под карточкой продукта — как считается и откуда данные
+                item(key = "formula", span = { GridItemSpan(maxLineSpan) }) { BulkFormulaNote() }
             }
         }
     }
@@ -453,14 +479,14 @@ private fun BulkTotalCard(pile: BulkPile, modifier: Modifier = Modifier, compact
                     .clip(MaterialShapes.SoftBurst.toShape())
                     .background(if (Kc.light) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
             )
-            Column(Modifier.padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 16.dp else 24.dp)) {
+            Column(Modifier.padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 16.dp else 18.dp)) {
                 Text("Всего в бурте", style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         shown,
                         style = MaterialTheme.typography.displayLarge.copy(
-                            fontSize = if (compact) 44.sp else 64.sp,
-                            lineHeight = if (compact) 50.sp else 72.sp,
+                            fontSize = if (compact) 44.sp else 56.sp,
+                            lineHeight = if (compact) 50.sp else 62.sp,
                         ),
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
@@ -470,10 +496,10 @@ private fun BulkTotalCard(pile: BulkPile, modifier: Modifier = Modifier, compact
                         "т",
                         style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = if (compact) 6.dp else 10.dp),
+                        modifier = Modifier.padding(bottom = if (compact) 6.dp else 8.dp),
                     )
                 }
-                Spacer(Modifier.height(if (compact) 0.dp else 4.dp))
+                Spacer(Modifier.height(if (compact) 0.dp else 2.dp))
                 AnimatedContent(caption, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "cap") {
                     Text(it, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge)
                 }
@@ -488,14 +514,14 @@ private fun DimensionsCard(pile: BulkPile, store: BulkStore, compact: Boolean = 
     val focusManager = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
     val needBase = pile.lengthValue <= 0 || pile.widthValue <= 0
-    val title = if (needBase) "укажите длину и ширину в метрах" else "Размеры бурта"
+    val title = if (needBase) "укажите параметры бурта в метрах" else "Размеры бурта"
     val subtitle = when {
-        needBase -> "и высоту — от основания до гребня"
-        pile.heightValue <= 0 -> "укажите высоту — от основания до гребня"
+        needBase -> "длина и ширина основания, высота бурта"
+        pile.heightValue <= 0 -> "укажите высоту — от основания до верха"
         else -> "${fmtDec(pile.lengthValue)} × ${fmtDec(pile.widthValue)} × ${fmtDec(pile.heightValue)} м"
     }
     SectionCard(emphasized = true) {
-        Column(Modifier.padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 16.dp else 20.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = if (compact) 14.dp else 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(36.dp).clip(MaterialShapes.Cookie4Sided.toShape()).background(scheme.secondaryContainer))
@@ -518,7 +544,7 @@ private fun DimensionsCard(pile: BulkPile, store: BulkStore, compact: Boolean = 
                     )
                 }
             }
-            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
+            Spacer(Modifier.height(if (compact) 10.dp else 12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)) {
                 DecimalField(
                     value = pile.length, label = "длина",
@@ -540,11 +566,10 @@ private fun DimensionsCard(pile: BulkPile, store: BulkStore, compact: Boolean = 
                 )
             }
             // В ландшафте места мало — формулу показываем только в портрете
-            if (!compact) Spacer(Modifier.height(10.dp))
             // Площадка сверху: по углу откоса 30° считается сама
             val shape = pile.shape
             if (shape != null) {
-                Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     if (shape.plateau) "площадка сверху ≈ ${fmtDec(shape.topLength)} × ${fmtDec(shape.topWidth)} м · откосы ${REPOSE_DEG.toInt()}°"
                     else "откосы круче ${REPOSE_DEG.toInt()}° — площадки нет, бурт с гребнем",
@@ -554,13 +579,51 @@ private fun DimensionsCard(pile: BulkPile, store: BulkStore, compact: Boolean = 
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
-            if (!compact) Text(
-                "Бурт с площадкой сверху, откосы ${REPOSE_DEG.toInt()}° (KCl): верх l × b = (L − 2r) × (B − 2r), r = H / tg ${REPOSE_DEG.toInt()}°. V = H/6 · (L·B + l·b + (L + l)(B + b)). Масса = V × ρ.",
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant.copy(alpha = if (Kc.light) 0.85f else 0.7f),
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
         }
+    }
+}
+
+/**
+ * Пояснение под карточкой продукта: формула расчёта и источник данных.
+ * Без фона карточки — спокойный вспомогательный текст, чтобы не спорить с полями ввода.
+ */
+@Composable
+private fun BulkFormulaNote(compact: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    val dim = scheme.onSurfaceVariant.copy(alpha = if (Kc.light) 0.9f else 0.78f)
+    val deg = REPOSE_DEG.toInt()
+    val body = MaterialTheme.typography.bodySmall
+    val mono = body.copy(fontWeight = FontWeight.Medium, color = scheme.onSurface.copy(alpha = 0.86f))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp, vertical = if (compact) 12.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("Как считается", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+        Text(
+            "Бурт — усечённая пирамида: плоская площадка сверху, откосы со всех четырёх сторон " +
+                "под углом естественного откоса KCl ≈ $deg°.",
+            style = body, color = dim,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("r = H / tg $deg° ≈ 1,73 · H — заложение откоса", style = mono)
+            Text("l = L − 2r,  b = B − 2r — площадка сверху", style = mono)
+            Text("V = H / 6 · (L·B + l·b + (L + l)(B + b))", style = mono)
+            Text("m = V × ρ", style = mono)
+        }
+        Text(
+            "Если при такой высоте площадки нет (B ≤ 2r), откосы круче $deg° и бурт считается с гребнем: " +
+                "V = H · B · (3L − B) / 6.",
+            style = body, color = dim,
+        )
+        Text(
+            "Насыпная плотность ρ и угол откоса — средние значения по данным ОАО «Беларуськалий». " +
+                "Для точного расчёта по паспорту партии выберите «введите своё значение ρ».",
+            style = body, color = dim,
+        )
     }
 }
 
@@ -579,13 +642,13 @@ private fun ProductCard(pile: BulkPile, store: BulkStore, compact: Boolean = fal
     val custom = pile.product == BulkProduct.CUSTOM
 
     SectionCard {
-        Column(Modifier.padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 16.dp else 20.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
                 "Продукт",
                 style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 8.dp),
             )
-            Spacer(Modifier.height(if (compact) 10.dp else 12.dp))
+            Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
             Box {
                 val container = if (Kc.light) scheme.primaryContainer else scheme.secondaryContainer
                 val content = if (Kc.light) scheme.onPrimaryContainer else scheme.onSecondaryContainer
@@ -597,7 +660,7 @@ private fun ProductCard(pile: BulkPile, store: BulkStore, compact: Boolean = fal
                     border = BorderStroke(1.dp, if (Kc.light) scheme.primary.copy(alpha = 0.5f) else content.copy(alpha = 0.25f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = if (compact) 52.dp else 60.dp)
+                        .heightIn(min = if (compact) 52.dp else 56.dp)
                         .onSizeChanged { anchorWidth = it.width },
                 ) {
                     Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -139,7 +139,7 @@ private class Slide(
 private val slides = listOf(
     Slide(
         "Обзор функций",
-        "Введите длину и ширину нижнего ряда — верхний ряд и масса посчитаются сами. Смахните карточку, чтобы удалить бурт, а долгим нажатием дайте ему своё имя. В настройках — режим «Сыпучий продукт».",
+        "Введите длину и ширину нижнего ряда — верхний ряд и масса посчитаются сами. Смахните карточку, чтобы удалить бурт, а долгим нажатием дайте ему своё имя. Кнопка с буртом под настройками — режим «Сыпучий продукт».",
         listOf(
             Scene("Расчёт за секунды", Icons.Filled.Create, 5600) { CalcDemo(it) },
             Scene("Сыпучий продукт", Icons.Filled.Build, 8600) { BulkDemo(it) },
@@ -764,7 +764,7 @@ private fun BulkDemo(active: Boolean) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     AnimatedContent(needBase, label = "hint") { nb ->
                         Text(
-                            if (nb) "укажите длину и ширину в метрах" else "Размеры бурта",
+                            if (nb) "укажите параметры бурта в метрах" else "Размеры бурта",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -1819,8 +1819,6 @@ private fun SettingsDemo(active: Boolean) {
                             Text("НАСТРОЙКИ", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 10.dp))
                             Surface(shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
-                                    DemoSettingsRow("СЫПУЧИЙ ПРОДУКТ", "масса по размерам и плотности")
-                                    HorizontalDivider(color = scheme.outlineVariant)
                                     DemoSettingsRow("Тема приложения", "Системная")
                                     HorizontalDivider(color = scheme.outlineVariant)
                                     DemoSettingsRow("Погодные эффекты", if (enabled) "Включено · Снег · -3°" else "Выключено", Modifier.target(tg, "weatherRow"))
