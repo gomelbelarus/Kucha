@@ -31,6 +31,8 @@ seed() {
   adb shell run-as $PKG mkdir -p shared_prefs
   adb shell run-as $PKG cp /data/local/tmp/kucha.xml shared_prefs/kucha.xml
   adb shell run-as $PKG cp /data/local/tmp/kucha_onboarding.xml shared_prefs/kucha_onboarding.xml
+  # Режим «Контейнеры», без буртов сыпучего продукта
+  adb shell run-as $PKG rm -f shared_prefs/app_mode.xml shared_prefs/bulk.xml
 }
 # Закрыть системные окна «... isn't responding» (эмулятор в CI медленный)
 dismiss() {
@@ -92,4 +94,48 @@ tap_node land text "Бурт №1"; shot land 3
 adb shell settings put system user_rotation 0
 adb shell cmd uimode night no
 sleep 4; shot home-light 4
+
+# 7. Сыпучий продукт (тёмная тема)
+adb shell cmd uimode night yes
+seed kucha_onboarding.xml
+adb shell am start -W -n $PKG/.MainActivity
+sleep 8
+tap_node b0 content-desc "Настройки" 990 209; shot settings 3
+adb shell screenrecord --time-limit 8 /sdcard/bulk.mp4 &
+REC=$!
+sleep 1
+tap_node b1 text "СЫПУЧИЙ ПРОДУКТ" 540 1500
+adb exec-out screencap -p > $OUT/bulk-t0.png
+sleep 0.5; adb exec-out screencap -p > $OUT/bulk-t1.png
+sleep 0.7; adb exec-out screencap -p > $OUT/bulk-t2.png
+sleep 0.8; adb exec-out screencap -p > $OUT/bulk-t3.png
+shot bulk-empty 3
+wait $REC; adb pull /sdcard/bulk.mp4 $OUT/bulk.mp4
+tap_node b2 text "Новый бурт" 700 2200; shot bulk-new 3
+tap_node b3 text "длина"; adb shell input text "22"; sleep 1
+tap_node b4 text "ширина"; adb shell input text "7"; sleep 1
+tap_node b5 text "высота"; adb shell input text "2.4"; sleep 1
+shot bulk-keyboard 1
+adb shell input keyevent 4; sleep 2
+shot bulk-filled 2
+tap_node b6 text "KCL гранулированный"; shot bulk-menu 2
+tap_node b7 text "введите своё значение ρ"; sleep 2; adb shell input text "1.2"; shot bulk-custom 2
+adb shell input keyevent 4; sleep 1
+adb shell input keyevent 4; sleep 3
+# Второй бурт для списка
+tap_node b8 text "Новый бурт" 700 2200; sleep 3
+tap_node b9 text "длина"; adb shell input text "40"; tap_node b10 text "ширина"; adb shell input text "12"; tap_node b11 text "высота"; adb shell input text "3.5"
+adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 3
+shot bulk-list 3
+tap_node b12 content-desc "Поделиться буртами сыпучего продукта" 852 209; shot bulk-share 5
+f=$(adb shell run-as $PKG ls cache/share | tr -d '\r' | tail -1)
+[ -n "$f" ] && adb exec-out run-as $PKG cat "cache/share/$f" > $OUT/bulk-a4.png
+adb shell input keyevent 4; sleep 2
+adb shell settings put system user_rotation 1; sleep 4
+shot bulk-land0 3
+tap_node bl text "Бурт №1"; shot bulk-land 3
+adb shell settings put system user_rotation 0
+adb shell cmd uimode night no
+sleep 4; shot bulk-light 4
+tap_node bl2 text "Бурт №1"; shot bulk-pile-light 3
 ls -la $OUT

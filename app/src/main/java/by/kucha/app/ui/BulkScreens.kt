@@ -1,0 +1,712 @@
+package by.kucha.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import by.kucha.app.data.AppModeStore
+import by.kucha.app.data.BulkPile
+import by.kucha.app.data.BulkProduct
+import by.kucha.app.data.BulkStore
+import by.kucha.app.data.filterDecimal
+import by.kucha.app.data.fmtDec
+import by.kucha.app.data.fmtTons
+import by.kucha.app.ui.theme.Kc
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+// =================================================================================================
+// Список буртов сыпучего продукта
+// =================================================================================================
+
+/**
+ * Режим «Сыпучий продукт»: шапка с насыпающимся песком, итог в тоннах сыпучего продукта,
+ * карточки буртов и та же стеклянная панель «Очистить» / «Новый бурт».
+ * Системное «назад» закрывает режим и возвращает к буртам из контейнеров.
+ */
+@Composable
+fun BulkListPane(
+    store: BulkStore,
+    selectedId: Long?,
+    onSelect: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    compactHeight: Boolean = false,
+) {
+    val context = LocalContext.current
+    val listState = rememberLazyListState()
+    val piles = store.piles
+    val haptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var renameId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
+
+    BackHandler { haptics.tap(); AppModeStore.get(context).setBulk(false) }
+
+    fun deleteWithUndo(pile: BulkPile) {
+        val removed = store.deletePile(pile.id) ?: return
+        scope.launch {
+            val res = snackbar.showUndo("«${pile.name}» удалён")
+            if (res == SnackbarResult.ActionPerformed) {
+                haptics.confirm()
+                store.restorePile(removed.first, removed.second)
+            }
+        }
+    }
+
+    val glass = rememberGlassBackdropState()
+    var addPulse by remember { mutableIntStateOf(0) }
+    val bar: @Composable (Modifier) -> Unit = { m ->
+        GlassPillBar(
+            actions = listOf(
+                GlassAction(Icons.Filled.Delete, "Очистить", enabled = piles.isNotEmpty()) { haptics.tap(); confirmClear = true },
+                GlassAction(Icons.Filled.Add, "Новый бурт") {
+                    haptics.confirm(); addPulse++
+                    onSelect(store.createPile().id)
+                },
+            ),
+            selected = if (confirmClear) 0 else 1,
+            backdrop = glass,
+            pulseKey = addPulse,
+            modifier = m,
+        )
+    }
+    val barSpace = 64.dp + 12.dp + 12.dp
+    val total = piles.sumOf { it.tons }
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = Kc.listBackground,
+        snackbarHost = { UndoSnackbarHost(snackbar, Modifier.padding(bottom = barSpace - 8.dp)) },
+    ) { padding ->
+        val pileItems: LazyListScope.() -> Unit = {
+            if (piles.isEmpty()) item(key = "empty") { EmptyList(Modifier.animateItem()) }
+            itemsIndexed(piles, key = { _, p -> p.id }) { _, pile ->
+                SwipeablePileCard(
+                    name = pile.name,
+                    subtitle = bulkCardSubtitle(pile),
+                    trailing = "${fmtTons(pile.tons)} т",
+                    shapeIndex = Math.floorMod(pile.id, pileShapes.size.toLong()).toInt(),
+                    selected = pile.id == selectedId,
+                    shape = RoundedCornerShape(24.dp),
+                    onClick = { onSelect(pile.id) },
+                    onRename = { renameId = pile.id },
+                    onDelete = { deleteWithUndo(pile) },
+                    modifier = Modifier.animateItem(),
+                )
+            }
+        }
+
+        Box(Modifier.fillMaxSize()) {
+            if (compactHeight) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .glassBackdropSource(glass)
+                        .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
+                ) {
+                    UpdateHeader(title = "Бурт", bulk = piles, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
+                    SummaryCardContent(
+                        count = piles.size, total = total, caption = BULK_CAPTION,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
+                        compact = true, format = { fmtTons(it) },
+                    )
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = barSpace),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        content = pileItems,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().glassBackdropSource(glass),
+                    contentPadding = PaddingValues(
+                        start = 16.dp, end = 16.dp,
+                        top = padding.calculateTopPadding(),
+                        bottom = padding.calculateBottomPadding() + barSpace + 8.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "header") {
+                        Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp)) {
+                            UpdateHeader(bulk = piles)
+                            Spacer(Modifier.height(4.dp))
+                            SandPyramidHeader(Modifier.align(Alignment.CenterHorizontally))
+                        }
+                    }
+                    item(key = "summary") {
+                        SummaryCardContent(
+                            count = piles.size, total = total, caption = BULK_CAPTION,
+                            modifier = Modifier.animateItem().padding(bottom = 12.dp),
+                            format = { fmtTons(it) },
+                        )
+                    }
+                    pileItems()
+                }
+            }
+            bar(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+            )
+        }
+    }
+
+    renameId?.let { id ->
+        val pile = store.get(id)
+        if (pile == null) renameId = null
+        else RenameDialog(
+            initial = pile.name,
+            onDismiss = { renameId = null },
+            onConfirm = { haptics.confirm(); store.rename(id, it); renameId = null },
+        )
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+            title = { Text("Очистить всё?") },
+            text = { Text("Будут удалены все бурты сыпучего продукта (${piles.size}). Сразу после очистки можно нажать «Отменить».") },
+            confirmButton = {
+                TextButton(onClick = {
+                    haptics.confirm()
+                    confirmClear = false
+                    val old = store.clearAll()
+                    scope.launch {
+                        val res = snackbar.showUndo("Все бурты удалены")
+                        if (res == SnackbarResult.ActionPerformed) { haptics.confirm(); store.restoreAll(old) }
+                    }
+                }) { Text("Очистить") }
+            },
+            dismissButton = { TextButton(onClick = { haptics.tap(); confirmClear = false }) { Text("Отмена") } },
+        )
+    }
+}
+
+private const val BULK_CAPTION = "тонн сыпучего продукта"
+
+private fun bulkCardSubtitle(p: BulkPile): String =
+    if (p.lengthValue <= 0 && p.widthValue <= 0 && p.heightValue <= 0) "размеры не указаны · ${p.productLabel}"
+    else "${fmtDec(p.lengthValue)} × ${fmtDec(p.widthValue)} × ${fmtDec(p.heightValue)} м · ${p.productLabel}"
+
+// =================================================================================================
+// Бурт сыпучего продукта: размеры, продукт, масса
+// =================================================================================================
+
+@Composable
+fun BulkDetailPane(
+    store: BulkStore,
+    pileId: Long,
+    showBack: Boolean,
+    onBack: () -> Unit,
+    onDeleted: () -> Unit,
+    compactHeight: Boolean = false,
+) {
+    val pile = store.get(pileId) ?: return
+    val haptics = rememberHaptics()
+    val scrollBehavior = if (compactHeight) TopAppBarDefaults.pinnedScrollBehavior()
+    else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var showRename by rememberSaveable { mutableStateOf(false) }
+    var showDelete by rememberSaveable { mutableStateOf(false) }
+    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = Kc.detailBackground,
+        topBar = {
+            val nav: @Composable () -> Unit = {
+                if (showBack) IconButton(onClick = { haptics.tap(); onBack() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                }
+            }
+            val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                IconButton(onClick = { haptics.tap(); showRename = true }) { Icon(Icons.Filled.Edit, contentDescription = "Переименовать") }
+                IconButton(onClick = { haptics.tap(); showDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "Удалить бурт") }
+            }
+            if (compactHeight) {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(pile.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Сыпучий продукт", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    navigationIcon = nav,
+                    actions = actions,
+                    expandedHeight = 56.dp,
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Kc.detailBackground),
+                )
+            } else {
+                MediumFlexibleTopAppBar(
+                    title = { Text(pile.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    subtitle = { Text("Сыпучий продукт") },
+                    navigationIcon = nav,
+                    actions = actions,
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Kc.detailBackground),
+                )
+            }
+        },
+    ) { padding ->
+        if (compactHeight) {
+            // Ландшафт телефона: слева итог и продукт, справа размеры
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = 16.dp, end = 16.dp,
+                        top = padding.calculateTopPadding() + 4.dp,
+                        bottom = maxOf(padding.calculateBottomPadding(), imeBottom) + 16.dp,
+                    ),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BulkTotalCard(pile, compact = true)
+                        ProductCard(pile, store, compact = true)
+                    }
+                    Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DimensionsCard(pile, store, compact = true)
+                    }
+                }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 340.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp,
+                    top = padding.calculateTopPadding() + 4.dp,
+                    bottom = maxOf(padding.calculateBottomPadding(), imeBottom) + 24.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "hero", span = { GridItemSpan(maxLineSpan) }) { BulkTotalCard(pile) }
+                item(key = "dims") { DimensionsCard(pile, store) }
+                item(key = "product") { ProductCard(pile, store) }
+            }
+        }
+    }
+
+    if (showRename) {
+        RenameDialog(
+            initial = pile.name,
+            onDismiss = { showRename = false },
+            onConfirm = { haptics.confirm(); store.rename(pile.id, it); showRename = false },
+        )
+    }
+    if (showDelete) {
+        AlertDialog(
+            onDismissRequest = { showDelete = false },
+            icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+            title = { Text("Удалить «${pile.name}»?") },
+            text = { Text("Бурт будет удалён без возможности восстановления.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    haptics.confirm()
+                    showDelete = false
+                    store.deletePile(pile.id)
+                    onDeleted()
+                }) { Text("Удалить") }
+            },
+            dismissButton = { TextButton(onClick = { haptics.tap(); showDelete = false }) { Text("Отмена") } },
+        )
+    }
+}
+
+/** Большая карточка «Всего в бурте»: масса в тоннах, под ней объём и плотность. */
+@Composable
+private fun BulkTotalCard(pile: BulkPile, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val total = pile.tons
+    val motion = MaterialTheme.motionScheme
+    val animated by animateFloatAsState(total.toFloat(), motion.slowEffectsSpec(), label = "total")
+    val spin by animateFloatAsState(((total * 3) % 360).toFloat(), motion.slowSpatialSpec(), label = "spin")
+    val shown = if (abs(animated - total) < 0.05) fmtTons(total) else fmtTons(Math.round(animated * 10) / 10.0)
+    val caption = when {
+        pile.product == BulkProduct.CUSTOM && pile.rho <= 0 -> "укажите плотность ρ"
+        !pile.complete -> "укажите размеры бурта"
+        else -> "${fmtDec(pile.volume)} м³ × ${fmtDec(pile.rho)} т/м³"
+    }
+
+    val heroFg = if (Kc.light) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (Kc.light) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+            contentColor = heroFg,
+        ),
+        border = BorderStroke(1.5.dp, heroFg.copy(alpha = if (Kc.light) 0.55f else 0.45f)),
+    ) {
+        Box(Modifier.fillMaxWidth()) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = if (compact) 40.dp else 48.dp, y = if (compact) (-30).dp else (-36).dp)
+                    .size(if (compact) 140.dp else 200.dp)
+                    .graphicsLayer { rotationZ = spin }
+                    .clip(MaterialShapes.SoftBurst.toShape())
+                    .background(if (Kc.light) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+            )
+            Column(Modifier.padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 16.dp else 24.dp)) {
+                Text("Всего в бурте", style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        shown,
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = if (compact) 44.sp else 64.sp,
+                            lineHeight = if (compact) 50.sp else 72.sp,
+                        ),
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "т",
+                        style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = if (compact) 6.dp else 10.dp),
+                    )
+                }
+                Spacer(Modifier.height(if (compact) 0.dp else 4.dp))
+                AnimatedContent(caption, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "cap") {
+                    Text(it, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+    }
+}
+
+/** Главный блок ввода: длина, ширина и высота бурта в метрах. */
+@Composable
+private fun DimensionsCard(pile: BulkPile, store: BulkStore, compact: Boolean = false) {
+    val focusManager = LocalFocusManager.current
+    val scheme = MaterialTheme.colorScheme
+    val needBase = pile.lengthValue <= 0 || pile.widthValue <= 0
+    val title = if (needBase) "укажите длину и ширину в метрах" else "Размеры бурта"
+    val subtitle = when {
+        needBase -> "и высоту — от основания до гребня"
+        pile.heightValue <= 0 -> "укажите высоту — от основания до гребня"
+        else -> "${fmtDec(pile.lengthValue)} × ${fmtDec(pile.widthValue)} × ${fmtDec(pile.heightValue)} м"
+    }
+    SectionCard(emphasized = true) {
+        Column(Modifier.padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 16.dp else 20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(36.dp).clip(MaterialShapes.Cookie4Sided.toShape()).background(scheme.secondaryContainer))
+                    SandGlyph(scheme.onSecondaryContainer, Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    AnimatedContent(title, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "dimTitle") {
+                        Text(it, style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                AnimatedVisibility(pile.volume > 0, enter = fadeIn(), exit = fadeOut()) {
+                    Text(
+                        "${fmtDec(pile.volume)} м³",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)) {
+                DecimalField(
+                    value = pile.length, label = "длина",
+                    onValueChange = { store.setLength(pile.id, it) },
+                    imeAction = ImeAction.Next, onIme = { focusManager.moveFocus(FocusDirection.Next) },
+                    modifier = Modifier.weight(1f),
+                )
+                DecimalField(
+                    value = pile.width, label = "ширина",
+                    onValueChange = { store.setWidth(pile.id, it) },
+                    imeAction = ImeAction.Next, onIme = { focusManager.moveFocus(FocusDirection.Next) },
+                    modifier = Modifier.weight(1f),
+                )
+                DecimalField(
+                    value = pile.height, label = "высота",
+                    onValueChange = { store.setHeight(pile.id, it) },
+                    imeAction = ImeAction.Done, onIme = { focusManager.clearFocus() },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Бурт с равными откосами: V = H·B·(3L − B) / 6, при L = B — пирамида L·B·H / 3. Масса = V × ρ.",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant.copy(alpha = if (Kc.light) 0.85f else 0.7f),
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+    }
+}
+
+/** Нижняя карточка: кнопка с выпадающим меню продукта и, при необходимости, поле своего ρ. */
+@Composable
+private fun ProductCard(pile: BulkPile, store: BulkStore, compact: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+    var expanded by remember { mutableStateOf(false) }
+    var anchorWidth by remember { mutableIntStateOf(0) }
+    val arrow by animateFloatAsState(if (expanded) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "arrow")
+    val rhoFocus = remember { FocusRequester() }
+    var focusRho by remember { mutableStateOf(false) }
+    val custom = pile.product == BulkProduct.CUSTOM
+
+    SectionCard {
+        Column(Modifier.padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 16.dp else 20.dp)) {
+            Text(
+                "Продукт",
+                style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+            Spacer(Modifier.height(if (compact) 10.dp else 12.dp))
+            Box {
+                val container = if (Kc.light) scheme.primaryContainer else scheme.secondaryContainer
+                val content = if (Kc.light) scheme.onPrimaryContainer else scheme.onSecondaryContainer
+                Surface(
+                    onClick = { haptics.tap(); expanded = true },
+                    shape = RoundedCornerShape(16.dp),
+                    color = container,
+                    contentColor = content,
+                    border = BorderStroke(1.dp, if (Kc.light) scheme.primary.copy(alpha = 0.5f) else content.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = if (compact) 52.dp else 60.dp)
+                        .onSizeChanged { anchorWidth = it.width },
+                ) {
+                    Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        SandGlyph(content, Modifier.size(24.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (custom) "своё значение ρ" else pile.product.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                if (custom && pile.rho <= 0) "введите плотность ниже" else "ρ = ${fmtDec(pile.rho)} т/м³",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = content.copy(alpha = 0.78f),
+                            )
+                        }
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Выбрать продукт", modifier = Modifier.graphicsLayer { rotationZ = arrow })
+                    }
+                }
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.width(with(density) { anchorWidth.toDp() }.coerceAtLeast(220.dp)),
+                ) {
+                    BulkProduct.entries.forEach { p ->
+                        val selected = p == pile.product
+                        if (p == BulkProduct.CUSTOM) HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(p.title, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                                    if (p != BulkProduct.CUSTOM) {
+                                        Text("ρ ${fmtDec(p.rho)} т/м³", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                                    }
+                                }
+                            },
+                            leadingIcon = {
+                                if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = scheme.primary)
+                                else Spacer(Modifier.size(24.dp))
+                            },
+                            onClick = {
+                                haptics.toggle(true)
+                                expanded = false
+                                store.setProduct(pile.id, p)
+                                if (p == BulkProduct.CUSTOM) focusRho = true
+                            },
+                        )
+                    }
+                }
+            }
+            AnimatedVisibility(custom, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                DecimalField(
+                    value = pile.customRho,
+                    label = "плотность ρ",
+                    suffix = "т/м³",
+                    intDigits = 1,
+                    fracDigits = 3,
+                    onValueChange = { store.setCustomRho(pile.id, it) },
+                    imeAction = ImeAction.Done,
+                    onIme = { focusManager.clearFocus() },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).focusRequester(rhoFocus),
+                )
+            }
+            LaunchedEffect(focusRho, custom) {
+                if (focusRho && custom) {
+                    kotlinx.coroutines.delay(250)
+                    runCatching { rhoFocus.requestFocus() }
+                    focusRho = false
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DecimalField(
+    value: String,
+    label: String,
+    onValueChange: (String) -> Unit,
+    imeAction: ImeAction,
+    onIme: () -> Unit,
+    modifier: Modifier = Modifier,
+    suffix: String = "м",
+    intDigits: Int = 3,
+    fracDigits: Int = 2,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onValueChange(filterDecimal(it, intDigits, fracDigits)) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        suffix = { Text(suffix, style = MaterialTheme.typography.bodyMedium) },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.titleLarge,
+        shape = RoundedCornerShape(16.dp),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
+        keyboardActions = KeyboardActions(onAny = { onIme() }),
+        modifier = modifier,
+    )
+}
+
+/** Значок сыпучего продукта: маленькая насыпь с зёрнами. */
+@Composable
+fun SandGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val base = h * 0.86f
+        val apex = h * 0.34f
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.06f, base)
+                lineTo(w * 0.44f, apex + h * 0.03f)
+                quadraticTo(w * 0.5f, apex - h * 0.02f, w * 0.56f, apex + h * 0.03f)
+                lineTo(w * 0.94f, base)
+                close()
+            },
+            color,
+        )
+        // Струйка песчинок сверху
+        val r = w * 0.055f
+        drawCircle(color, r, Offset(w * 0.5f, h * 0.08f))
+        drawCircle(color, r, Offset(w * 0.47f, h * 0.2f))
+    }
+}

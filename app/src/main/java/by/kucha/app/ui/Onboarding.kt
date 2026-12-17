@@ -94,6 +94,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -110,7 +112,7 @@ import kotlin.math.roundToInt
 /** Показываем знакомство с функциями один раз — при первом запуске. */
 object Onboarding {
     private const val PREFS = "kucha_onboarding"
-    private const val KEY_DONE = "done_v5" // v5: 2.26 — окна стали прямоугольными со скруглёнными углами; покажем обзор ещё раз
+    private const val KEY_DONE = "done_v6" // v6: 2.28 — режим «Сыпучий продукт»; покажем обзор ещё раз
 
     fun shouldShow(context: Context): Boolean =
         !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DONE, false)
@@ -137,9 +139,10 @@ private class Slide(
 private val slides = listOf(
     Slide(
         "Обзор функций",
-        "Введите длину и ширину нижнего ряда — верхний ряд и масса посчитаются сами. Смахните карточку, чтобы удалить бурт, а долгим нажатием дайте ему своё имя.",
+        "Введите длину и ширину нижнего ряда — верхний ряд и масса посчитаются сами. Смахните карточку, чтобы удалить бурт, а долгим нажатием дайте ему своё имя. В настройках — режим «Сыпучий продукт».",
         listOf(
             Scene("Расчёт за секунды", Icons.Filled.Create, 5600) { CalcDemo(it) },
+            Scene("Сыпучий продукт", Icons.Filled.Build, 8600) { BulkDemo(it) },
             Scene("Свайп — удалить", Icons.Filled.Delete, 5200) { SwipeDemo(it) },
             Scene("Долгое нажатие — переименовать", Icons.Filled.Edit, 7000) { RenameDemo(it) },
         ),
@@ -700,6 +703,154 @@ private fun CalcDemo(active: Boolean) {
             pos, alpha,
             pressed = press(t, 600f) + press(t, 1500f) + press(t, 3200f) + press(t, 4300f),
             ring = ripple(t, 600f) + ripple(t, 1500f) + ripple(t, 3200f) + ripple(t, 4300f),
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 1б. Сыпучий продукт
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun BulkDemo(active: Boolean) {
+    val t = loopMs(8600, active)
+    val tg = rememberTargets()
+    val scheme = MaterialTheme.colorScheme
+    val dark = !Kc.light
+
+    val lText = when { t < 900f -> ""; t < 1050f -> "2"; else -> "22" }
+    val wText = if (t < 1750f) "" else "7"
+    val hText = when { t < 2450f -> ""; t < 2600f -> "2"; t < 2750f -> "2,"; else -> "2,4" }
+    val lFocus = t in 750f..1500f
+    val wFocus = t in 1500f..2200f
+    val hFocus = t in 2200f..3000f
+    val cursorOn = (t / 350f).toInt() % 2 == 0
+
+    // Продукт: гранулированный → в меню выбираем «мелкий»
+    val menu = ease(seg(t, 4300f, 4550f)) * (1f - ease(seg(t, 5500f, 5750f)))
+    val fine = t >= 5450f
+    val volume = 165.2f // 22 × 7 × 2,4 м: V = H·B·(3L − B) / 6
+    val m = volume * ease(seg(t, 2800f, 3500f)) * (1.15f - 0.15f * ease(seg(t, 5500f, 6100f)))
+    val pop = if (t < 2800f) 0f else back(seg(t, 2800f, 3200f))
+    val needBase = wText.isEmpty()
+
+    Box(Modifier.fillMaxSize().demoRoot(tg)) {
+        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Песок сыплется и собирается в бурт
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(58.dp)) {
+                drawSandPile(t, if (dark) Color.White else scheme.primary, if (dark) Color.Black.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.38f))
+            }
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onPrimaryContainer.copy(alpha = 0.45f)),
+                color = scheme.primaryContainer,
+                contentColor = scheme.onPrimaryContainer,
+                modifier = Modifier.fillMaxWidth().graphicsLayer { val s = 0.96f + 0.04f * pop; scaleX = s; scaleY = s },
+            ) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    Text("Всего в бурте", style = MaterialTheme.typography.bodyMedium)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(by.kucha.app.data.fmtTons(m.toDouble()), fontSize = 36.sp, fontWeight = FontWeight.SemiBold, lineHeight = 40.sp)
+                        Text(" т", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 3.dp))
+                    }
+                    Text(if (t < 2800f) "укажите размеры бурта" else "165,2 м³ × ${if (fine) "1" else "1,15"} т/м³", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(24.dp), color = Kc.card,
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    AnimatedContent(needBase, label = "hint") { nb ->
+                        Text(
+                            if (nb) "укажите длину и ширину в метрах" else "Размеры бурта",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DemoField("длина, м", lText, lFocus && cursorOn, lFocus, Modifier.weight(1f).target(tg, "l"))
+                        DemoField("ширина, м", wText, wFocus && cursorOn, wFocus, Modifier.weight(1f).target(tg, "w"))
+                        DemoField("высота, м", hText, hFocus && cursorOn, hFocus, Modifier.weight(1f).target(tg, "h"))
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            // Кнопка с выпадающим меню продукта
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = scheme.secondaryContainer,
+                contentColor = scheme.onSecondaryContainer,
+                modifier = Modifier.fillMaxWidth().height(52.dp).target(tg, "prod"),
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SandGlyph(scheme.onSecondaryContainer, Modifier.size(22.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (fine) "KCL мелкий" else "KCL гранулированный", style = MaterialTheme.typography.titleSmall)
+                        Text(if (fine) "ρ = 1 т/м³" else "ρ = 1,15 т/м³", style = MaterialTheme.typography.labelSmall)
+                    }
+                    Icon(Icons.Filled.KeyboardArrowDown, null, modifier = Modifier.graphicsLayer { rotationZ = 180f * menu })
+                }
+            }
+        }
+
+        // Выпадающее меню над кнопкой
+        if (menu > 0.01f) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = scheme.surfaceContainerHigh,
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 18.dp, end = 18.dp, bottom = 76.dp)
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = menu
+                        scaleY = 0.85f + 0.15f * menu
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                    },
+            ) {
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    val items = listOf("KCL гранулированный", "KCL мелкий", "KCL мелкий флотационный", "KCL галургический белый", "введите своё значение ρ")
+                    items.forEachIndexed { i, label ->
+                        val sel = if (fine) i == 1 else i == 0
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .then(if (i == 1) Modifier.target(tg, "fine") else Modifier)
+                                .background(if (i == 1 && t in 5150f..5500f) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                                if (sel) Icon(Icons.Filled.Check, null, tint = scheme.primary, modifier = Modifier.size(16.dp))
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+                        }
+                    }
+                }
+            }
+        }
+
+        val pos = when {
+            t < 1300f -> tg["l"]
+            t < 1500f -> lerp(tg["l"], tg["w"], ease(seg(t, 1300f, 1500f)))
+            t < 2000f -> tg["w"]
+            t < 2200f -> lerp(tg["w"], tg["h"], ease(seg(t, 2000f, 2200f)))
+            t < 3600f -> tg["h"]
+            t < 4100f -> lerp(tg["h"], tg["prod"], ease(seg(t, 3600f, 4100f)))
+            t < 4700f -> tg["prod"]
+            else -> lerp(tg["prod"], tg["fine"], ease(seg(t, 4700f, 5150f)))
+        }
+        val alpha = seg(t, 400f, 600f) * (1f - seg(t, 5900f, 6200f))
+        Finger(
+            pos, alpha,
+            pressed = press(t, 750f) + press(t, 1550f) + press(t, 2250f) + press(t, 4250f) + press(t, 5350f),
+            ring = ripple(t, 750f) + ripple(t, 1550f) + ripple(t, 2250f) + ripple(t, 4250f) + ripple(t, 5350f),
         )
     }
 }
@@ -1668,6 +1819,8 @@ private fun SettingsDemo(active: Boolean) {
                             Text("НАСТРОЙКИ", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 10.dp))
                             Surface(shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
+                                    DemoSettingsRow("СЫПУЧИЙ ПРОДУКТ", "масса по размерам и плотности")
+                                    HorizontalDivider(color = scheme.outlineVariant)
                                     DemoSettingsRow("Тема приложения", "Системная")
                                     HorizontalDivider(color = scheme.outlineVariant)
                                     DemoSettingsRow("Погодные эффекты", if (enabled) "Включено · Снег · -3°" else "Выключено", Modifier.target(tg, "weatherRow"))

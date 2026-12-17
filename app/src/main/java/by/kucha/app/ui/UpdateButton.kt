@@ -62,9 +62,15 @@ import kotlinx.coroutines.delay
  *  - доступное обновление открывает нижнюю шторку [UpdateSheetHost].
  *
  * @param title необязательный заголовок слева (в ландшафте — название приложения).
+ * @param bulk бурты сыпучего продукта — тогда «Поделиться» рисует их лист.
  */
 @Composable
-fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null, piles: List<by.kucha.app.data.Pile> = emptyList()) {
+fun UpdateHeader(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    piles: List<by.kucha.app.data.Pile> = emptyList(),
+    bulk: List<by.kucha.app.data.BulkPile>? = null,
+) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val preview = LocalInspectionMode.current
@@ -119,7 +125,9 @@ fun UpdateHeader(modifier: Modifier = Modifier, title: String? = null, piles: Li
             AddTileButton()
 
             // «Поделиться» — картинка PNG со всеми буртами (слева от настроек)
-            ShareAllButton(piles, Modifier.padding(end = 8.dp))
+            // В режиме «Сыпучий продукт» — лист с буртами сыпучего продукта
+            if (bulk != null) ShareBulkButton(bulk, Modifier.padding(end = 8.dp))
+            else ShareAllButton(piles, Modifier.padding(end = 8.dp))
 
             // Настройки: тема, погодные эффекты, проверка обновлений
             SettingsButton()

@@ -37,115 +37,143 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import by.kucha.app.data.KuchaStore
-import by.kucha.app.ui.theme.Kc
+import androidx.compose.animation/**
+ * Корневой экран: два режима — бурты из контейнеров и «Сыпучий продукт» (включается в настройках).
+ * Режимы сменяются плавным затуханием и проявлением.
+ */
+@Composable
+fun KuchaApp(store: KuchaStore, initialSelectedId: Long? = null) {
+    val context = LocalContext.current
+    val modeStore = remember(context) { AppModeStore.get(context) }
+    val bulkStore = remember(context) { BulkStore.get(context) }
+    val bulk by modeStore.bulk.collectAsState()
+    Surface(color = Kc.listBackground) {
+        AnimatedContent(
+            targetState = bulk,
+            // Старое окно гаснет, новое проявляется следом (fade through)
+            transitionSpec = { fadeIn(tween(420, delayMillis = 140)) togetherWith fadeOut(tween(220)) },
+            label = "mode",
+        ) { isBulk ->
+            if (isBulk) {
+                AdaptivePanes(
+                    initialSelectedId = null,
+                    exists = { bulkStore.get(it) != null },
+                    firstId = { bulkStore.piles.firstOrNull()?.id },
+                    list = { selected, onSelect, compact, m ->
+                        BulkListPane(bulkStore, selected, onSelect, modifier = m, compactHeight = compact)
+                    },
+                    detail = { id, showBack, compact, onBack, onDeleted ->
+                        BulkDetailPane(bulkStore, id, showBack = showBack, onBack = onBack, onDeleted = onDeleted, compactHeight = compact)
+                    },
+                )
+            } else {
+                AdaptivePanes(
+                    initialSelectedId = initialSelectedId,
+                    exists = { store.get(it) != null },
+                    firstId = { store.piles.firstOrNull()?.id },
+                    list = { selected, onSelect, compact, m ->
+                        PileListPane(store = store, selectedId = selected, onSelect = onSelect, compactHeight = compact, modifier = m)
+                    },
+                    detail = { id, showBack, compact, onBack, onDeleted ->
+                        PileDetailPane(store = store, pileId = id, showBack = showBack, compactHeight = compact, onBack = onBack, onDeleted = onDeleted)
+                    },
+                )
+            }
+        }
+    }
+}
 
 /**
- * Корневой экран.
+ * Раскладка «список — бурт».
  *  - Узкий экран (телефон, внешний экран Fold): список → детали с анимацией и жестом «назад».
  *  - Широкий экран (развёрнутый Fold, планшет): две панели. На ширине до 1000dp делим экран
  *    пополам, чтобы граница панелей совпадала с шарниром складного телефона.
  */
 @Composable
-fun KuchaApp(store: KuchaStore, initialSelectedId: Long? = null) {
+private fun AdaptivePanes(
+    initialSelectedId: Long?,
+    exists: (Long) -> Boolean,
+    firstId: () -> Long?,
+    list: @Composable (selectedId: Long?, onSelect: (Long) -> Unit, compactHeight: Boolean, modifier: Modifier) -> Unit,
+    detail: @Composable (id: Long, showBack: Boolean, compactHeight: Boolean, onBack: () -> Unit, onDeleted: () -> Unit) -> Unit,
+) {
     var selectedId by rememberSaveable { mutableStateOf(initialSelectedId) }
     // Если бурт удалили — сбрасываем выбор
-    if (selectedId != null && store.get(selectedId) == null) selectedId = null
+    if (selectedId != null && !exists(selectedId!!)) selectedId = null
 
     val motion = MaterialTheme.motionScheme
-    Surface(color = Kc.listBackground) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= 600.dp
-            // Телефон в ландшафте: высоты мало — компактная раскладка без перекрытий
-            val compactHeight = maxHeight < 480.dp
-            if (wide) {
-                LaunchedEffect(Unit) {
-                    if (selectedId == null) selectedId = store.piles.firstOrNull()?.id
-                }
-                val listWidth = when {
-                    compactHeight -> (maxWidth * 0.42f).coerceIn(300.dp, 400.dp)
-                    maxWidth < 1000.dp -> maxWidth / 2
-                    else -> 420.dp
-                }
-                val listPane: @Composable () -> Unit = {
-                    PileListPane(
-                        store = store,
-                        selectedId = selectedId,
-                        onSelect = { selectedId = it },
-                        compactHeight = compactHeight,
-                        modifier = Modifier.width(listWidth).fillMaxHeight(),
-                    )
-                }
-                // Телефон в ландшафте: список, «Очистить» и «Новый бурт» — справа, под большой палец,
-                // бурт — слева. На развёрнутом Fold порядок обычный: список слева.
-                val listOnRight = compactHeight
-                Row(Modifier.fillMaxSize()) {
-                    if (!listOnRight) listPane()
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .padding(
-                                start = if (listOnRight) 8.dp else 0.dp,
-                                end = if (listOnRight) 0.dp else 8.dp,
-                                top = 8.dp,
-                                bottom = 8.dp,
-                            )
-                            .clip(MaterialTheme.shapes.extraLarge)
-                    ) {
-                        AnimatedContent(
-                            targetState = selectedId,
-                            transitionSpec = {
-                                (fadeIn(motion.defaultEffectsSpec()) togetherWith
-                                    fadeOut(motion.fastEffectsSpec()))
-                            },
-                            label = "detail",
-                        ) { id ->
-                            val pile = store.get(id)
-                            if (pile == null) EmptyDetail(listOnRight)
-                            else PileDetailPane(
-                                store = store,
-                                pileId = pile.id,
-                                showBack = false,
-                                compactHeight = compactHeight,
-                                onBack = {},
-                                onDeleted = { selectedId = null },
-                            )
-                        }
-                    }
-                    if (listOnRight) listPane()
-                }
-            } else {
-                BackHandler(enabled = selectedId != null) { selectedId = null }
-                AnimatedContent(
-                    targetState = selectedId,
-                    transitionSpec = {
-                        val forward = targetState != null
-                        val spatial = motion.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
-                        if (forward) {
-                            (slideInHorizontally(spatial) { it / 3 } + fadeIn()) togetherWith
-                                (slideOutHorizontally(spatial) { -it / 6 } + fadeOut())
-                        } else {
-                            (slideInHorizontally(spatial) { -it / 6 } + fadeIn()) togetherWith
-                                (slideOutHorizontally(spatial) { it / 3 } + fadeOut())
-                        }
-                    },
-                    label = "nav",
-                ) { id ->
-                    val pile = store.get(id)
-                    if (pile == null) {
-                        PileListPane(
-                            store = store,
-                            selectedId = null,
-                            onSelect = { selectedId = it },
-                            compactHeight = compactHeight,
-                            modifier = Modifier.fillMaxSize(),
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 600.dp
+        // Телефон в ландшафте: высоты мало — компактная раскладка без перекрытий
+        val compactHeight = maxHeight < 480.dp
+        if (wide) {
+            LaunchedEffect(Unit) {
+                if (selectedId == null) selectedId = firstId()
+            }
+            val listWidth = when {
+                compactHeight -> (maxWidth * 0.42f).coerceIn(300.dp, 400.dp)
+                maxWidth < 1000.dp -> maxWidth / 2
+                else -> 420.dp
+            }
+            val listPane: @Composable () -> Unit = {
+                list(selectedId, { selectedId = it }, compactHeight, Modifier.width(listWidth).fillMaxHeight())
+            }
+            // Телефон в ландшафте: список, «Очистить» и «Новый бурт» — справа, под большой палец,
+            // бурт — слева. На развёрнутом Fold порядок обычный: список слева.
+            val listOnRight = compactHeight
+            Row(Modifier.fillMaxSize()) {
+                if (!listOnRight) listPane()
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(
+                            start = if (listOnRight) 8.dp else 0.dp,
+                            end = if (listOnRight) 0.dp else 8.dp,
+                            top = 8.dp,
+                            bottom = 8.dp,
                         )
+                        .clip(MaterialTheme.shapes.extraLarge)
+                ) {
+                    AnimatedContent(
+                        targetState = selectedId,
+                        transitionSpec = {
+                            (fadeIn(motion.defaultEffectsSpec()) togetherWith
+                                fadeOut(motion.fastEffectsSpec()))
+                        },
+                        label = "detail",
+                    ) { id ->
+                        if (id == null || !exists(id)) EmptyDetail(listOnRight)
+                        else detail(id, false, compactHeight, {}, { selectedId = null })
+                    }
+                }
+                if (listOnRight) listPane()
+            }
+        } else {
+            BackHandler(enabled = selectedId != null) { selectedId = null }
+            AnimatedContent(
+                targetState = selectedId,
+                transitionSpec = {
+                    val forward = targetState != null
+                    val spatial = motion.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+                    if (forward) {
+                        (slideInHorizontally(spatial) { it / 3 } + fadeIn()) togetherWith
+                            (slideOutHorizontally(spatial) { -it / 6 } + fadeOut())
                     } else {
-                        PileDetailPane(
-                            store = store,
-                            pileId = pile.id,
-                            showBack = true,
-                            compactHeight = compactHeight,
+                        (slideInHorizontally(spatial) { -it / 6 } + fadeIn()) togetherWith
+                            (slideOutHorizontally(spatial) { it / 3 } + fadeOut())
+                    }
+                },
+                label = "nav",
+            ) { id ->
+                if (id == null || !exists(id)) list(null, { selectedId = it }, compactHeight, Modifier.fillMaxSize())
+                else detail(id, true, compactHeight, { selectedId = null }, { selectedId = null })
+            }
+        }
+    }
+}
+
+  compactHeight = compactHeight,
                             onBack = { selectedId = null },
                             onDeleted = { selectedId = null },
                         )

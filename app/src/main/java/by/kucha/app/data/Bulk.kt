@@ -1,0 +1,254 @@
+package by.kucha.app.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.mutableStateListOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
+
+/**
+ * Сыпучий продукт и его насыпная плотность ρ, т/м³ (без уплотнения, типичные значения):
+ *  - гранулированный KCl — 1,1…1,3 (ГОСТ 4568-95, данные Беларуськалия), берём 1,15;
+ *  - мелкий — 0,9…1,1, берём 1,00;
+ *  - мелкий флотационный — 1,05…1,2, берём 1,10;
+ *  - галургический белый (марка «М», 4РУ) — 1,0…1,07, берём 1,04.
+ * Для точного расчёта можно ввести своё значение ρ.
+ */
+enum class BulkProduct(val key: String, val title: String, val rho: Double) {
+    KCL_GRANULAR("granular", "KCL гранулированный", 1.15),
+    KCL_FINE("fine", "KCL мелкий", 1.00),
+    KCL_FINE_FLOTATION("flotation", "KCL мелкий флотационный", 1.10),
+    KCL_WHITE("white", "KCL галургический белый", 1.04),
+    CUSTOM("custom", "введите своё значение ρ", 0.0);
+
+    companion object {
+        // Храним стабильный ключ, а не имя константы (имена переименовывает R8)
+        fun of(key: String?): BulkProduct = entries.firstOrNull { it.key == key } ?: KCL_GRANULAR
+    }
+}
+
+/**
+ * Бурт сыпучего продукта: основание длина × ширина, высота — до гребня, откосы с четырёх сторон одинаковые.
+ *
+ * Такой бурт — призма с «пирамидальными» торцами (гребень длиной L − B). Объём по формуле призматоида:
+ *   V = H · B · (3L − B) / 6,   где L ≥ B.
+ * При L = B гребень стягивается в точку, и формула переходит в объём пирамиды V = L · B · H / 3.
+ * Масса = V × ρ.
+ */
+data class BulkPile(
+    val id: Long = Random.nextLong(),
+    val name: String,
+    val length: String = "",
+    val width: String = "",
+    val height: String = "",
+    val product: BulkProduct = BulkProduct.KCL_GRANULAR,
+    val customRho: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+) {
+    val lengthValue: Double get() = parseDecimal(length)
+    val widthValue: Double get() = parseDecimal(width)
+    val heightValue: Double get() = parseDecimal(height)
+
+    /** Заполнены ли все три размера. */
+    val complete: Boolean get() = lengthValue > 0 && widthValue > 0 && heightValue > 0
+
+    /** Насыпная плотность, т/м³. */
+    val rho: Double get() = if (product == BulkProduct.CUSTOM) parseDecimal(customRho) else product.rho
+
+    /** Объём, м³. */
+    val volume: Double get() = bulkVolume(lengthValue, widthValue, heightValue)
+
+    /** Масса, т. */
+    val tons: Double get() = volume * rho
+
+    /** Короткое название продукта для карточек: «KCL гранулированный» или «ρ 1,2 т/м³». */
+    val productLabel: String get() =
+        if (product == BulkProduct.CUSTOM) "ρ ${fmtDec(rho)} т/м³" else product.title
+}
+
+/** V = H · B · (3L − B) / 6 (L — большая сторона). При L = B — пирамида L · B · H / 3. */
+fun bulkVolume(length: Double, width: Double, height: Double): Double {
+    if (length <= 0 || width <= 0 || height <= 0) return 0.0
+    val l = max(length, width)
+    val b = min(length, width)
+    return height * b * (3 * l - b) / 6.0
+}
+
+fun parseDecimal(s: String): Double = s.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } ?: 0.0
+
+/**
+ * Фильтр ввода десятичного числа: цифры и один разделитель (запятая), до [intDigits] цифр до запятой
+ * и до [fracDigits] после. Точка заменяется запятой — как принято в русской записи.
+ */
+fun filterDecimal(raw: String, intDigits: Int = 4, fracDigits: Int = 2): String {
+    val sb = StringBuilder()
+    var sep = false
+    var i = 0
+    var f = 0
+    for (ch in raw) {
+        when {
+            ch.isDigit() && !sep && i < intDigits -> { sb.append(ch); i++ }
+            ch.isDigit() && sep && f < fracDigits -> { sb.append(ch); f++ }
+            (ch == ',' || ch == '.') && !sep && fracDigits > 0 -> {
+                if (i == 0) { sb.append('0'); i = 1 }
+                sb.append(','); sep = true
+            }
+        }
+    }
+    return sb.toString()
+}
+
+private val ruSymbols = DecimalFormatSymbols(Locale.forLanguageTag("ru-RU")).apply { groupingSeparator = '\u202F' }
+
+/** Число с точностью до сотых: «237,48», «1 205,5», «7». */
+fun fmtDec(value: Double): String = DecimalFormat("#,##0.##", ruSymbols).format(value)
+
+/** Масса до десятых долей тонны: «237,5». */
+fun fmtTons(value: Double): String = DecimalFormat("#,##0.#", ruSymbols).format(value)
+
+/** Режим приложения: контейнеры (по умолчанию) или сыпучий продукт. Запоминается между запусками. */
+class AppModeStore private constructor(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("app_mode", Context.MODE_PRIVATE)
+    private val mutable = MutableStateFlow(prefs.getBoolean("bulk", false))
+    val bulk: StateFlow<Boolean> = mutable.asStateFlow()
+
+    fun setBulk(value: Boolean) {
+        prefs.edit().putBoolean("bulk", value).apply()
+        mutable.value = value
+    }
+
+    companion object {
+        @Volatile private var instance: AppModeStore? = null
+        fun get(context: Context): AppModeStore = instance ?: synchronized(this) {
+            instance ?: AppModeStore(context).also { instance = it }
+        }
+    }
+}
+
+/** Хранилище буртов сыпучего продукта (отдельно от буртов из контейнеров). */
+class BulkStore(private val prefs: SharedPreferences?) {
+    constructor(context: Context) : this(context.applicationContext.getSharedPreferences("bulk", Context.MODE_PRIVATE))
+
+    val piles = mutableStateListOf<BulkPile>()
+
+    init { load() }
+
+    fun get(id: Long?): BulkPile? = piles.firstOrNull { it.id == id }
+
+    private fun nextName(): String {
+        var n = piles.size + 1
+        while (piles.any { it.name == "Бурт №$n" }) n++
+        return "Бурт №$n"
+    }
+
+    fun createPile(): BulkPile {
+        // Новый бурт берёт продукт последнего созданного — обычно в складе один продукт
+        val last = piles.firstOrNull()
+        val pile = BulkPile(
+            name = nextName(),
+            product = last?.product ?: BulkProduct.KCL_GRANULAR,
+            customRho = last?.customRho.orEmpty(),
+        )
+        piles.add(0, pile)
+        save()
+        return pile
+    }
+
+    fun deletePile(id: Long): Pair<BulkPile, Int>? {
+        val idx = piles.indexOfFirst { it.id == id }
+        if (idx < 0) return null
+        val p = piles.removeAt(idx)
+        save()
+        return p to idx
+    }
+
+    fun restorePile(pile: BulkPile, index: Int) {
+        if (piles.any { it.id == pile.id }) return
+        piles.add(index.coerceIn(0, piles.size), pile)
+        save()
+    }
+
+    fun clearAll(): List<BulkPile> {
+        val old = piles.toList()
+        piles.clear()
+        save()
+        return old
+    }
+
+    fun restoreAll(list: List<BulkPile>) {
+        piles.clear()
+        piles.addAll(list)
+        save()
+    }
+
+    private fun update(id: Long, transform: (BulkPile) -> BulkPile) {
+        val idx = piles.indexOfFirst { it.id == id }
+        if (idx < 0) return
+        piles[idx] = transform(piles[idx]).copy(updatedAt = System.currentTimeMillis())
+        save()
+    }
+
+    fun rename(id: Long, name: String) = update(id) { it.copy(name = name.trim().ifEmpty { it.name }) }
+    fun setLength(id: Long, v: String) = update(id) { it.copy(length = v) }
+    fun setWidth(id: Long, v: String) = update(id) { it.copy(width = v) }
+    fun setHeight(id: Long, v: String) = update(id) { it.copy(height = v) }
+    fun setProduct(id: Long, p: BulkProduct) = update(id) { it.copy(product = p) }
+    fun setCustomRho(id: Long, v: String) = update(id) { it.copy(customRho = v) }
+
+    private fun save() {
+        if (prefs == null) return
+        val arr = JSONArray()
+        piles.forEach { p ->
+            arr.put(JSONObject().apply {
+                put("id", p.id)
+                put("name", p.name)
+                put("l", p.length)
+                put("w", p.width)
+                put("h", p.height)
+                put("p", p.product.key)
+                put("rho", p.customRho)
+                put("createdAt", p.createdAt)
+                put("updatedAt", p.updatedAt)
+            })
+        }
+        prefs.edit().putString("bulk1", arr.toString()).apply()
+    }
+
+    private fun load() {
+        val raw = prefs?.getString("bulk1", null) ?: return
+        runCatching {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                piles += BulkPile(
+                    id = o.getLong("id"),
+                    name = o.getString("name"),
+                    length = o.optString("l"),
+                    width = o.optString("w"),
+                    height = o.optString("h"),
+                    product = BulkProduct.of(o.optString("p")),
+                    customRho = o.optString("rho"),
+                    createdAt = o.optLong("createdAt"),
+                    updatedAt = o.optLong("updatedAt"),
+                )
+            }
+        }
+    }
+
+    companion object {
+        @Volatile private var instance: BulkStore? = null
+        fun get(context: Context): BulkStore = instance ?: synchronized(this) {
+            instance ?: BulkStore(context).also { instance = it }
+        }
+    }
+}

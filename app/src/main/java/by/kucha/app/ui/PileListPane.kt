@@ -98,7 +98,7 @@ import by.kucha.app.ui.theme.ContrastLevel
 import by.kucha.app.ui.theme.Kc
 import kotlinx.coroutines.launch
 
-private val pileShapes = listOf(
+internal val pileShapes = listOf(
     MaterialShapes.Cookie9Sided,
     MaterialShapes.Clover4Leaf,
     MaterialShapes.Sunny,
@@ -173,7 +173,9 @@ fun PileListPane(
                 // Прямоугольник со скруглёнными углами и контуром — в общем стиле с итогом
                 val shape = RoundedCornerShape(24.dp)
                 SwipeablePileCard(
-                    pile = pile,
+                    name = pile.name,
+                    subtitle = "${fmt(pile.lengthValue)} × ${fmt(pile.widthValue)} · ${fmt(pile.totalContainers)} конт. · ${fmt(pile.mass)} т",
+                    trailing = "${fmt(pile.totalTons)} т",
                     shapeIndex = Math.floorMod(pile.id, pileShapes.size.toLong()).toInt(),
                     selected = pile.id == selectedId,
                     shape = shape,
@@ -289,13 +291,30 @@ fun PileListPane(
 
 @Composable
 private fun SummaryCard(piles: List<Pile>, modifier: Modifier = Modifier, compact: Boolean = false) {
-    val total = piles.sumOf { it.totalTons }
-    val containers = piles.sumOf { it.totalContainers }
+    SummaryCardContent(
+        count = piles.size,
+        total = piles.sumOf { it.totalTons },
+        caption = containersLabel(piles.sumOf { it.totalContainers }),
+        modifier = modifier,
+        compact = compact,
+    )
+}
+
+/** Карточка итога «Всего в N буртах»: масса крупно и подпись под ней. */
+@Composable
+internal fun SummaryCardContent(
+    count: Int,
+    total: Double,
+    caption: String,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    format: (Double) -> String = { fmt(it) },
+) {
     val animated by animateFloatAsState(total.toFloat(), MaterialTheme.motionScheme.slowEffectsSpec(), label = "sum")
-    val shown = if (kotlin.math.abs(animated - total) < 0.001) fmt(total) else fmt(Math.round(animated).toLong())
-    val title = when (piles.size) {
+    val shown = if (kotlin.math.abs(animated - total) < 0.001) format(total) else fmt(Math.round(animated).toLong())
+    val title = when (count) {
         0 -> "Всего"
-        else -> "Всего в ${piles.size} ${plural(piles.size.toLong(), "бурте", "буртах", "буртах")}"
+        else -> "Всего в $count ${plural(count.toLong(), "бурте", "буртах", "буртах")}"
     }
     // В светлой теме — насыщенная «таблетка» для контраста
     val container = if (Kc.light) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.tertiaryContainer
@@ -315,7 +334,7 @@ private fun SummaryCard(piles: List<Pile>, modifier: Modifier = Modifier, compac
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(containersLabel(containers), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    Text(caption, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
                 Spacer(Modifier.width(12.dp))
                 Text("$shown т", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -324,15 +343,17 @@ private fun SummaryCard(piles: List<Pile>, modifier: Modifier = Modifier, compac
             Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
                 Text(title, style = MaterialTheme.typography.labelLarge)
                 Text("$shown т", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
-                Text(containersLabel(containers), style = MaterialTheme.typography.bodyMedium)
+                Text(caption, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
 }
 
 @Composable
-private fun SwipeablePileCard(
-    pile: Pile,
+internal fun SwipeablePileCard(
+    name: String,
+    subtitle: String,
+    trailing: String,
     shapeIndex: Int,
     selected: Boolean,
     shape: Shape,
@@ -380,13 +401,15 @@ private fun SwipeablePileCard(
             }
         },
     ) {
-        PileCard(pile, shapeIndex, selected, shape, onClick, onRename, onDelete)
+        PileCard(name, subtitle, trailing, shapeIndex, selected, shape, onClick, onRename, onDelete)
     }
 }
 
 @Composable
 private fun PileCard(
-    pile: Pile,
+    name: String,
+    subtitle: String,
+    trailing: String,
     shapeIndex: Int,
     selected: Boolean,
     shape: Shape,
@@ -452,7 +475,7 @@ private fun PileCard(
                             .background(if (selected) scheme.primary else scheme.primaryContainer)
                     )
                     Text(
-                        badgeText(pile.name),
+                        badgeText(name),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (selected) scheme.onPrimary else scheme.onPrimaryContainer,
@@ -460,9 +483,9 @@ private fun PileCard(
                 }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(pile.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${fmt(pile.lengthValue)} × ${fmt(pile.widthValue)} · ${fmt(pile.totalContainers)} конт. · ${fmt(pile.mass)} т",
+                        subtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (selected) Color.Unspecified else scheme.onSurfaceVariant,
                         maxLines = 1,
@@ -471,7 +494,7 @@ private fun PileCard(
                 }
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "${fmt(pile.totalTons)} т",
+                    trailing,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (selected) Color.Unspecified else scheme.primary,
@@ -547,7 +570,7 @@ fun RenameDialog(initial: String, onDismiss: () -> Unit, onConfirm: (String) -> 
 }
 
 @Composable
-private fun EmptyList(modifier: Modifier = Modifier) {
+internal fun EmptyList(modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxWidth().padding(top = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

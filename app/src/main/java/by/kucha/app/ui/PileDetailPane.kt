@@ -308,7 +308,7 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
 }
 
 @Composable
-private fun SectionCard(modifier: Modifier = Modifier, emphasized: Boolean = false, content: @Composable () -> Unit) {
+internal fun SectionCard(modifier: Modifier = Modifier, emphasized: Boolean = false, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val light = Kc.light
     Card(
@@ -328,7 +328,11 @@ private fun SectionCard(modifier: Modifier = Modifier, emphasized: Boolean = fal
 }
 
 @Composable
-private fun RowHeader(title: String, subtitle: String, tons: Double, badge: String) {
+private fun RowHeader(title: String, subtitle: String, tons: Double, badge: String) =
+    RowHeader(title, subtitle, "${fmt(tons)} т", badge)
+
+@Composable
+internal fun RowHeader(title: String, subtitle: String, trailing: String, badge: String) {
     val scheme = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
@@ -340,7 +344,7 @@ private fun RowHeader(title: String, subtitle: String, tons: Double, badge: Stri
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text("${fmt(tons)} т", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.primary)
+        Text(trailing, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.primary)
     }
 }
 
