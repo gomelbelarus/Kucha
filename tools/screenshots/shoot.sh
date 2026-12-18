@@ -88,7 +88,7 @@ adb shell input keyevent 4; sleep 2
 adb shell settings put system user_rotation 1
 sleep 4
 shot land0 3
-tap_node land text "Бурт №1"; shot land 3
+tap_node land text "Северный"; shot land 3  # верхний бурт: «Бурт №1» в ландшафте под панелью кнопок
 
 # Светлая тема (на всякий случай)
 adb shell settings put system user_rotation 0
