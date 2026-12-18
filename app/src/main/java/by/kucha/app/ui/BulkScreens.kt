@@ -636,8 +636,7 @@ private fun BulkFormulaNote(compact: Boolean = false) {
         // Формулы — по одной строке; на узком экране шрифт сам уменьшится
         Text("r = H / tg $deg° ≈ 1,73·H,   l = L − 2r,   b = B − 2r", style = mono, maxLines = 1)
         Text("V = H/6 · (L·B + l·b + (L + l)(B + b)),   m = V × ρ", style = mono, maxLines = 1)
-        Text("Нет площадки (B ≤ 2r) — гребень: V = H·B·(3L − B) / 6", style = body, color = dim, maxLines = 1)
-        Text("ρ и угол откоса — средние значения по данным ОАО «Беларуськалий».", style = body, color = dim)
+        Text("ρ и угол откоса — средние значения ОАО «Беларуськалий»", style = body, color = dim, maxLines = 1)
     }
 }
 

@@ -55,7 +55,7 @@
 ./gradlew assembleRelease
 ```
 
-Новая версия: увеличить `versionCode`/`versionName`, дописать [`CHANGELOG.md`](CHANGELOG.md), затем `git tag v2.29 && git push origin v2.29` — GitHub Actions опубликует APK и исходный код релиза.
+Новая версия: увеличить `versionCode`/`versionName`, дописать [`CHANGELOG.md`](CHANGELOG.md), затем `git tag v2.30 && git push origin v2.30` — GitHub Actions опубликует APK и исходный код релиза.
 
 ---
 
