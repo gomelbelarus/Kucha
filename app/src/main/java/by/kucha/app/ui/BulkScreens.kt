@@ -508,7 +508,9 @@ private fun BulkTotalCard(pile: BulkPile, modifier: Modifier = Modifier, compact
         ),
         border = BorderStroke(1.5.dp, heroFg.copy(alpha = if (Kc.light) 0.55f else 0.45f)),
     ) {
-        Box(Modifier.fillMaxWidth()) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Кнопка «Корректировка» рядом с заголовком, если карточка достаточно широкая
+            val inline = maxWidth >= 320.dp
             // Декоративная «звезда» не влияет на высоту карточки: карточка ровно по тексту
             Box(Modifier.matchParentSize()) {
                 Box(
@@ -523,7 +525,7 @@ private fun BulkTotalCard(pile: BulkPile, modifier: Modifier = Modifier, compact
                 )
             }
             Column(Modifier.padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 16.dp else 18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (inline) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Всего в бурте",
                         style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
@@ -532,7 +534,11 @@ private fun BulkTotalCard(pile: BulkPile, modifier: Modifier = Modifier, compact
                     )
                     Spacer(Modifier.width(8.dp))
                     CorrectionButton(heroFg, compact, onCorrect)
-                }
+                } else Text(
+                    "Всего в бурте",
+                    style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                )
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         shown,
@@ -562,6 +568,8 @@ private fun BulkTotalCard(pile: BulkPile, modifier: Modifier = Modifier, compact
                 ) {
                     CorrectedMark("скорректировано · ${by.kucha.app.data.correctionLabel(pile.correction) { fmtTons(it) }}", compact)
                 }
+                // Узкая карточка (ландшафт, маленький экран) — кнопка под итогом, чтобы заголовок не ужимался
+                if (!inline) CorrectionButton(heroFg, compact, onCorrect, Modifier.padding(top = 8.dp))
             }
         }
     }

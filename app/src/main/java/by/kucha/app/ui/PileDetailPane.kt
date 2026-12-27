@@ -275,7 +275,9 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
         ),
         border = BorderStroke(1.5.dp, heroFg.copy(alpha = if (Kc.light) 0.55f else 0.45f)),
     ) {
-        Box(Modifier.fillMaxWidth()) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Кнопка «Корректировка» рядом с заголовком, если карточка достаточно широкая
+            val inline = maxWidth >= 320.dp
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
@@ -289,7 +291,7 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
                 Modifier.padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 16.dp else 24.dp)
             ) {
                 // Заголовок и справа — кнопка «Корректировка»
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (inline) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Всего в бурте",
                         style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
@@ -298,7 +300,11 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
                     )
                     Spacer(Modifier.width(8.dp))
                     CorrectionButton(heroFg, compact, onCorrect)
-                }
+                } else Text(
+                    "Всего в бурте",
+                    style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                )
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         shown,
@@ -326,6 +332,8 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
                 AnimatedVisibility(pile.corrected, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                     CorrectedMark("скорректировано · ${by.kucha.app.data.correctionLabel(pile.correction)}", compact)
                 }
+                // Узкая карточка (ландшафт, маленький экран) — кнопка под итогом, чтобы заголовок не ужимался
+                if (!inline) CorrectionButton(heroFg, compact, onCorrect, Modifier.padding(top = 8.dp))
             }
         }
     }
