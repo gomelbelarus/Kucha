@@ -31,8 +31,9 @@ class KuchaStore(private val prefs: SharedPreferences?) {
     }
 
     fun createPile(): Pile {
+        // Порядок — по созданию: первая запись всегда сверху, новая — в конце списка
         val pile = Pile(name = nextName(), mass = 1.0)
-        piles.add(0, pile)
+        piles.add(pile)
         save()
         return pile
     }
@@ -76,6 +77,13 @@ class KuchaStore(private val prefs: SharedPreferences?) {
     fun setWidth(id: Long, v: String) = update(id) { it.copy(width = v) }
     fun setMass(id: Long, v: Double) = update(id) { it.copy(mass = v) }
 
+    /** Прибавить ([delta] > 0) или вычесть ([delta] < 0) массу; итог не уходит ниже нуля. */
+    fun addCorrection(id: Long, delta: Double) = update(id) { p ->
+        val next = (p.correction + delta).coerceAtLeast(-p.calcTons)
+        p.copy(correction = roundCorrection(next))
+    }
+    fun resetCorrection(id: Long) = update(id) { it.copy(correction = 0.0) }
+
     private fun save() {
         if (prefs == null) return
         val arr = JSONArray()
@@ -86,6 +94,7 @@ class KuchaStore(private val prefs: SharedPreferences?) {
                 put("l", p.length)
                 put("w", p.width)
                 put("m", p.mass)
+                put("corr", p.correction)
                 put("createdAt", p.createdAt)
                 put("updatedAt", p.updatedAt)
             })
@@ -94,6 +103,13 @@ class KuchaStore(private val prefs: SharedPreferences?) {
     }
 
     private fun load() {
+        loadRaw()
+        // Первая запись — сверху, дальше по порядку создания (раньше новые шли наверх)
+        val sorted = piles.sortedBy { it.createdAt }
+        if (sorted != piles.toList()) { piles.clear(); piles.addAll(sorted) }
+    }
+
+    private fun loadRaw() {
         val p = prefs ?: return
         runCatching {
             val raw = p.getString("piles2", null)
@@ -107,6 +123,7 @@ class KuchaStore(private val prefs: SharedPreferences?) {
                         length = o.optString("l"),
                         width = o.optString("w"),
                         mass = o.optDouble("m", 1.0),
+                        correction = o.optDouble("corr", 0.0).takeIf { it.isFinite() } ?: 0.0,
                         createdAt = o.optLong("createdAt"),
                         updatedAt = o.optLong("updatedAt"),
                     )

@@ -57,6 +57,8 @@ data class BulkPile(
     val height: String = "",
     val product: BulkProduct = BulkProduct.KCL_GRANULAR,
     val customRho: String = "",
+    /** Корректировка массы, т: «+» — прибавлено, «−» — вычтено. */
+    val correction: Double = 0.0,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
 ) {
@@ -76,8 +78,11 @@ data class BulkPile(
     /** Площадка сверху (null — размеры не заполнены). */
     val shape: BulkShape? get() = bulkShape(lengthValue, widthValue, heightValue)
 
-    /** Масса, т. */
-    val tons: Double get() = volume * rho
+    /** Масса по расчёту V × ρ (без корректировки), т. */
+    val calcTons: Double get() = volume * rho
+    val corrected: Boolean get() = correction != 0.0
+    /** Итоговая масса с учётом корректировки, т (не меньше нуля). */
+    val tons: Double get() = (calcTons + correction).coerceAtLeast(0.0)
 
     /** Короткое название продукта для карточек: «KCL гранулированный» или «ρ 1,2 т/м³». */
     val productLabel: String get() =
@@ -178,13 +183,14 @@ class BulkStore(private val prefs: SharedPreferences?) {
 
     fun createPile(): BulkPile {
         // Новый бурт берёт продукт последнего созданного — обычно в складе один продукт
-        val last = piles.firstOrNull()
+        val last = piles.lastOrNull()
         val pile = BulkPile(
             name = nextName(),
             product = last?.product ?: BulkProduct.KCL_GRANULAR,
             customRho = last?.customRho.orEmpty(),
         )
-        piles.add(0, pile)
+        // Первая запись сверху, новая — в конце списка
+        piles.add(pile)
         save()
         return pile
     }
@@ -230,6 +236,13 @@ class BulkStore(private val prefs: SharedPreferences?) {
     fun setProduct(id: Long, p: BulkProduct) = update(id) { it.copy(product = p) }
     fun setCustomRho(id: Long, v: String) = update(id) { it.copy(customRho = v) }
 
+    /** Прибавить ([delta] > 0) или вычесть ([delta] < 0) массу; итог не уходит ниже нуля. */
+    fun addCorrection(id: Long, delta: Double) = update(id) { p ->
+        val next = (p.correction + delta).coerceAtLeast(-p.calcTons)
+        p.copy(correction = roundCorrection(next))
+    }
+    fun resetCorrection(id: Long) = update(id) { it.copy(correction = 0.0) }
+
     private fun save() {
         if (prefs == null) return
         val arr = JSONArray()
@@ -242,6 +255,7 @@ class BulkStore(private val prefs: SharedPreferences?) {
                 put("h", p.height)
                 put("p", p.product.key)
                 put("rho", p.customRho)
+                put("corr", p.correction)
                 put("createdAt", p.createdAt)
                 put("updatedAt", p.updatedAt)
             })
@@ -263,11 +277,14 @@ class BulkStore(private val prefs: SharedPreferences?) {
                     height = o.optString("h"),
                     product = BulkProduct.of(o.optString("p")),
                     customRho = o.optString("rho"),
+                    correction = o.optDouble("corr", 0.0).takeIf { it.isFinite() } ?: 0.0,
                     createdAt = o.optLong("createdAt"),
                     updatedAt = o.optLong("updatedAt"),
                 )
             }
         }
+        val sorted = piles.sortedBy { it.createdAt }
+        if (sorted != piles.toList()) { piles.clear(); piles.addAll(sorted) }
     }
 
     companion object {

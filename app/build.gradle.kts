@@ -21,8 +21,8 @@ android {
         applicationId = "by.kucha.app"
         minSdk = 31          // Android 12
         targetSdk = 36
-        versionCode = 30
-        versionName = "2.30"
+        versionCode = 31
+        versionName = "2.31"
 
         // Нативные библиотеки только для arm64-v8a
         ndk { abiFilters += "arm64-v8a" }
@@ -86,5 +86,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3:1.5.0-alpha18") // Material 3 Expressive API
     implementation("androidx.compose.material:material-icons-core:1.7.8")
+    implementation("com.google.zxing:core:3.5.3") // QR-код на листе «Поделиться»
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

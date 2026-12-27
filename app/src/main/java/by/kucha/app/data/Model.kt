@@ -18,6 +18,8 @@ data class Pile(
     val length: String = "",
     val width: String = "",
     val mass: Double = 1.0, // по умолчанию 1 т
+    /** Корректировка общей массы, т: «+» — прибавлено, «−» — вычтено. 0 — без корректировки. */
+    val correction: Double = 0.0,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
 ) {
@@ -33,8 +35,20 @@ data class Pile(
 
     val bottomTons: Double get() = bottomCount * mass
     val topTons: Double get() = topCount * mass
-    val totalTons: Double get() = totalContainers * mass
+    /** Масса по расчёту (без корректировки), т. */
+    val calcTons: Double get() = totalContainers * mass
+    val corrected: Boolean get() = correction != 0.0
+    /** Итоговая масса с учётом корректировки, т (не меньше нуля). */
+    val totalTons: Double get() = (calcTons + correction).coerceAtLeast(0.0)
 }
+
+/** Подпись корректировки со знаком: «+2 т», «−1,5 т». */
+fun correctionLabel(value: Double, format: (Double) -> String = { fmt(it) }): String =
+    (if (value >= 0) "+" else "\u2212") + format(kotlin.math.abs(value)) + " т"
+
+/** Округление корректировки до тысячных — чтобы не копились «хвосты» double. */
+fun roundCorrection(v: Double): Double = Math.round(v * 1000.0) / 1000.0
+
 
 val MASS_OPTIONS = listOf(0.5, 1.0)
 
@@ -63,5 +77,6 @@ fun Pile.shareText(): String = buildString {
     appendLine("Нижний ряд: ${fmt(lengthValue)} × ${fmt(widthValue)} = ${fmt(bottomCount)} конт.")
     appendLine("Верхний ряд: ${fmt(topLength)} × ${fmt(topWidth)} = ${fmt(topCount)} конт.")
     appendLine("Масса контейнера: ${fmt(mass)} т")
+    if (corrected) appendLine("Корректировка: ${correctionLabel(correction)}")
     append("Всего: ${fmt(totalContainers)} конт. = ${fmt(totalTons)} т")
 }

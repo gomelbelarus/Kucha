@@ -147,6 +147,12 @@ fun PileListPane(
                 GlassAction(Icons.Filled.Add, "Новый бурт") {
                     haptics.confirm(); addPulse++
                     onSelect(store.createPile().id)
+                    // Новый бурт — в конце списка: плавно докручиваем к нему
+                    scope.launch {
+                        kotlinx.coroutines.delay(60)
+                        val last = listState.layoutInfo.totalItemsCount - 1
+                        if (last > 0) listState.animateScrollToItem(last)
+                    }
                 },
             ),
             selected = if (confirmClear) 0 else 1,
@@ -182,6 +188,7 @@ fun PileListPane(
                     onRename = { renameId = pile.id },
                     onDelete = { deleteWithUndo(pile) },
                     modifier = Modifier.animateItem(),
+                    note = if (pile.corrected) "скорректировано" else null,
                 )
             }
         }
@@ -369,6 +376,7 @@ internal fun SwipeablePileCard(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    note: String? = null,
 ) {
     val haptics = rememberHaptics()
     val state = rememberSwipeToDismissBoxState()
@@ -409,7 +417,7 @@ internal fun SwipeablePileCard(
             }
         },
     ) {
-        PileCard(name, subtitle, trailing, shapeIndex, selected, shape, onClick, onRename, onDelete)
+        PileCard(name, subtitle, trailing, shapeIndex, selected, shape, onClick, onRename, onDelete, note)
     }
 }
 
@@ -424,6 +432,7 @@ private fun PileCard(
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    note: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
@@ -502,13 +511,24 @@ private fun PileCard(
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                Text(
-                    trailing,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (selected) Color.Unspecified else scheme.primary,
-                    maxLines = 1,
-                )
+                // Масса и под ней мелко — «скорректировано», если массу корректировали
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        trailing,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (selected) Color.Unspecified else scheme.primary,
+                        maxLines = 1,
+                    )
+                    if (note != null) {
+                        Text(
+                            note,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) Color.Unspecified else scheme.tertiary,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
 

@@ -108,6 +108,7 @@ fun PileDetailPane(
 
     var showRename by rememberSaveable { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
+    var showCorrection by rememberSaveable { mutableStateOf(false) }
     val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     // Пока открыта клавиатура, показываем только итог и «Нижний ряд»:
     // второстепенные блоки не выглядывают из-под клавиатуры
@@ -174,7 +175,7 @@ fun PileDetailPane(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TotalCard(pile, compact = true)
+                        TotalCard(pile, compact = true, onCorrect = { showCorrection = true })
                         AnimatedVisibility(!imeVisible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             MassCard(pile, compact = true) { store.setMass(pile.id, it) }
                         }
@@ -199,7 +200,7 @@ fun PileDetailPane(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "hero", span = { GridItemSpan(maxLineSpan) }) { TotalCard(pile) }
+                item(key = "hero", span = { GridItemSpan(maxLineSpan) }) { TotalCard(pile, onCorrect = { showCorrection = true }) }
                 item(key = "bottom") { BottomRowCard(pile, store) }
                 if (!imeVisible) {
                     item(key = "top") { TopRowCard(pile, Modifier.animateItem()) }
@@ -218,6 +219,16 @@ fun PileDetailPane(
                 store.rename(pile.id, it)
                 showRename = false
             },
+        )
+    }
+    if (showCorrection) {
+        CorrectionDialog(
+            calc = pile.calcTons,
+            correction = pile.correction,
+            format = { fmt(it) },
+            onApply = { store.addCorrection(pile.id, it); showCorrection = false },
+            onReset = { store.resetCorrection(pile.id); showCorrection = false },
+            onDismiss = { showCorrection = false },
         )
     }
     if (showDelete) {
@@ -241,7 +252,7 @@ fun PileDetailPane(
 
 /** Большая карточка «Всего в бурте». */
 @Composable
-private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolean = false) {
+private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolean = false, onCorrect: () -> Unit = {}) {
     val total = pile.totalTons
     val motion = MaterialTheme.motionScheme
     val animated by animateFloatAsState(total.toFloat(), motion.slowEffectsSpec(), label = "total")
@@ -277,7 +288,17 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
             Column(
                 Modifier.padding(horizontal = if (compact) 20.dp else 24.dp, vertical = if (compact) 16.dp else 24.dp)
             ) {
-                Text("Всего в бурте", style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, maxLines = 1)
+                // Заголовок и справа — кнопка «Корректировка»
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Всего в бурте",
+                        style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    CorrectionButton(heroFg, compact, onCorrect)
+                }
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         shown,
@@ -302,6 +323,9 @@ private fun TotalCard(pile: Pile, modifier: Modifier = Modifier, compact: Boolea
                     style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                 )
+                AnimatedVisibility(pile.corrected, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                    CorrectedMark("скорректировано · ${by.kucha.app.data.correctionLabel(pile.correction)}", compact)
+                }
             }
         }
     }

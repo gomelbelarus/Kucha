@@ -111,7 +111,7 @@ import kotlin.math.roundToInt
 /** Показываем знакомство с функциями один раз — при первом запуске. */
 object Onboarding {
     private const val PREFS = "kucha_onboarding"
-    private const val KEY_DONE = "done_v6" // v6: 2.28 — режим «Сыпучий продукт»; покажем обзор ещё раз
+    private const val KEY_DONE = "done_v7" // v7: 2.31 — корректировка массы и новый лист «Поделиться»
 
     fun shouldShow(context: Context): Boolean =
         !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DONE, false)
@@ -138,9 +138,10 @@ private class Slide(
 private val slides = listOf(
     Slide(
         "Обзор функций",
-        "Введите длину и ширину нижнего ряда — верхний ряд и масса посчитаются сами. Смахните карточку, чтобы удалить бурт, а долгим нажатием дайте ему своё имя. Кнопка с буртом под настройками — режим «Сыпучий продукт».",
+        "Введите длину и ширину нижнего ряда — верхний ряд и масса посчитаются сами. «Корректировка» в итоге прибавит или вычтет массу. Смахните карточку, чтобы удалить бурт, долгим нажатием дайте ему имя. Кнопка под настройками — режим «Сыпучий продукт».",
         listOf(
             Scene("Расчёт за секунды", Icons.Filled.Create, 5600) { CalcDemo(it) },
+            Scene("Корректировка", Icons.Filled.Check, 7400) { CorrectionDemo(it) },
             Scene("Сыпучий продукт", Icons.Filled.Build, 8600) { BulkDemo(it) },
             Scene("Свайп — удалить", Icons.Filled.Delete, 5200) { SwipeDemo(it) },
             Scene("Долгое нажатие — переименовать", Icons.Filled.Edit, 7000) { RenameDemo(it) },
@@ -148,7 +149,7 @@ private val slides = listOf(
     ),
     Slide(
         "Кнопка «Поделиться»",
-        "Одно нажатие рядом с настройками — и все бурты собираются на белый лист A4: таблица с размерами, контейнерами и массой. Картинка уходит в мессенджер, почту или заметки.",
+        "Одно нажатие рядом с настройками — и все бурты собираются на лист A4: цветные разделы, карточки с размерами и массой, QR-код на приложение. Картинка уходит в мессенджер, почту или заметки.",
         listOf(
             Scene("Лист A4 со всеми буртами", Icons.Filled.Share, 9800) { SharePaperDemo(it) },
         ),
@@ -702,6 +703,139 @@ private fun CalcDemo(active: Boolean) {
             pos, alpha,
             pressed = press(t, 600f) + press(t, 1500f) + press(t, 3200f) + press(t, 4300f),
             ring = ripple(t, 600f) + ripple(t, 1500f) + ripple(t, 3200f) + ripple(t, 4300f),
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 1а. Корректировка
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun CorrectionDemo(active: Boolean) {
+    val t = loopMs(7400, active)
+    val tg = rememberTargets()
+    val scheme = MaterialTheme.colorScheme
+
+    val tapButton = 900f
+    val tapPlus = 2100f
+    val tapApply = 4100f
+    val dialog = easeOut(seg(t, 1000f, 1300f)) * (1f - ease(seg(t, 4200f, 4450f)))
+    val stage2 = t >= tapPlus + 100f
+    val typed = when { t < 2900f -> ""; else -> "2" }
+    val added = ease(seg(t, 4400f, 5200f))
+    val tons = 280f + 2f * added
+    val mark = ease(seg(t, 5000f, 5400f))
+    val cursorOn = (t / 350f).toInt() % 2 == 0
+
+    Box(Modifier.fillMaxSize().demoRoot(tg)) {
+        Column(
+            Modifier.fillMaxSize().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onPrimaryContainer.copy(alpha = 0.45f)),
+                color = scheme.primaryContainer,
+                contentColor = scheme.onPrimaryContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Всего в бурте", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1)
+                        Surface(
+                            shape = CircleShape,
+                            color = scheme.onPrimaryContainer.copy(alpha = 0.12f + 0.2f * press(t, tapButton)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, scheme.onPrimaryContainer.copy(alpha = 0.5f)),
+                            modifier = Modifier.target(tg, "btn"),
+                        ) {
+                            Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("±", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Корректировка", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("${tons.roundToInt()}", fontSize = 44.sp, fontWeight = FontWeight.SemiBold, lineHeight = 48.sp)
+                        Text(" т", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 4.dp))
+                    }
+                    Text("280 контейнеров", style = MaterialTheme.typography.bodyMedium)
+                    if (mark > 0.01f) Text(
+                        "скорректировано · +2 т",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.graphicsLayer { alpha = mark; translationY = (1f - mark) * 8f * density },
+                    )
+                }
+            }
+            DemoCard("Бурт №1", "22 × 7 · 280 конт. · 1 т", "${tons.roundToInt()} т", "1", 0)
+            Text(
+                if (mark > 0.5f) "Отметка «скорректировано» — в итоге и в списке" else "Прибавьте или вычтите массу",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        }
+
+        // Окно корректировки
+        if (dialog > 0.01f) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = dialog * 0.45f }.background(Color.Black))
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = scheme.surfaceContainerHigh,
+                shadowElevation = 8.dp,
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 22.dp).fillMaxWidth().graphicsLayer {
+                    val s = 0.9f + 0.1f * dialog
+                    scaleX = s; scaleY = s; alpha = dialog
+                },
+            ) {
+                Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("±", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text(if (stage2) "Прибавление" else "Корректировка", style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    Spacer(Modifier.height(12.dp))
+                    if (!stage2) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                shape = CircleShape, color = scheme.primary, contentColor = scheme.onPrimary,
+                                modifier = Modifier.weight(1f).height(52.dp).target(tg, "plus").graphicsLayer {
+                                    val s = 1f - 0.06f * press(t, tapPlus); scaleX = s; scaleY = s
+                                },
+                            ) { Box(contentAlignment = Alignment.Center) { Text("+  Прибавление", style = MaterialTheme.typography.labelLarge, maxLines = 1) } }
+                            Surface(
+                                shape = CircleShape, color = scheme.secondaryContainer, contentColor = scheme.onSecondaryContainer,
+                                modifier = Modifier.weight(1f).height(52.dp),
+                            ) { Box(contentAlignment = Alignment.Center) { Text("\u2212  Вычитание", style = MaterialTheme.typography.labelLarge, maxLines = 1) } }
+                        }
+                    } else {
+                        DemoField("Сколько прибавить, т", "+ $typed", cursorOn, true, Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            if (typed.isEmpty()) "Итог: 280 т" else "Итог: 280 т → 282 т",
+                            style = MaterialTheme.typography.titleSmall, color = scheme.primary,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Прибавить",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = scheme.primary,
+                            modifier = Modifier.align(Alignment.End).target(tg, "apply").padding(8.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        val pos = when {
+            t < 1500f -> tg["btn"]
+            t < 1900f -> lerp(tg["btn"], tg["plus"], ease(seg(t, 1500f, 1900f)))
+            t < 3300f -> if (t < 2200f) tg["plus"] else lerp(tg["plus"], tg["apply"], ease(seg(t, 3000f, 3300f)))
+            else -> tg["apply"]
+        }
+        val alpha = seg(t, 300f, 500f) * (1f - seg(t, 4300f, 4600f))
+        Finger(
+            pos, alpha,
+            pressed = press(t, tapButton) + press(t, tapPlus) + press(t, tapApply),
+            ring = ripple(t, tapButton) + ripple(t, tapPlus) + ripple(t, tapApply),
         )
     }
 }
@@ -1303,7 +1437,7 @@ private fun SharePaperDemo(active: Boolean) {
         // Подпись этапа
         val stage = when {
             t < 1000f -> "Нажмите «Поделиться»"
-            t < 4300f -> "Лист A4 с таблицей буртов"
+            t < 4300f -> "Лист A4 со всеми буртами"
             t < 6250f -> "Выберите, куда отправить"
             else -> "Готово!"
         }
@@ -1328,14 +1462,17 @@ private fun SharePaperDemo(active: Boolean) {
     }
 }
 
-/** Лист A4 крупно: строки «печатаются» по очереди, итоги считаются на глазах. */
+/** Лист A4 крупно (как картинка «Поделиться»): разделы «печатаются» по очереди, итоги считаются на глазах. */
 @Composable
 private fun PrintedPaper(t: Float, u: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
     val dens = LocalDensity.current
     fun fs(v: Float) = with(dens) { (u * v).toSp() }
-    val ink = Color(0xFF1A1A1A)
-    val grey = Color(0xFF6B6B6B)
-    val rule = Color(0xFFD0D0D0)
+    val ink = Color(0xFF141920)
+    val muted = Color(0xFF546070)
+    val accent = Color(0xFF1B4F8A)
+    val cardBg = Color(0xFFF7F9FC)
+    val border = Color(0xFFD5DCE4)
+    val rowColors = listOf(Color(0xFF1565C0), Color(0xFF2E7D32), Color(0xFFA9502F))
     fun reveal(i: Int) = ease(seg(t, 1550f + i * 170f, 1550f + i * 170f + 380f))
     fun Modifier.line(i: Int) = graphicsLayer {
         val r = reveal(i)
@@ -1343,12 +1480,25 @@ private fun PrintedPaper(t: Float, u: androidx.compose.ui.unit.Dp, modifier: Mod
         translationY = (1f - r) * 10f * dens.density
     }
     val count = ease(seg(t, 2100f, 3100f))
-    val sweep = seg(t, 3500f, 4100f)
     val rows = listOf(
-        listOf("1", "Бурт №1", "22 × 7", "280", "1 т", "280"),
-        listOf("2", "Бурт №2", "14 × 6", "149", "1 т", "149"),
-        listOf("3", "Северный", "22 × 7", "280", "0,5 т", "140"),
+        Triple("Бурт №1", "нижний ряд 22 × 7 · 280 конт. × 1 т", "280 т"),
+        Triple("Бурт №2", "нижний ряд 14 × 6 · 149 конт. × 1 т", "149 т"),
+        Triple("Северный", "нижний ряд 22 × 7 · 280 конт. × 0,5 т", "140 т"),
     )
+    @Composable
+    fun header(title: String, bg: Color, fg: Color, i: Int) {
+        Box(
+            Modifier.line(i).fillMaxWidth().clip(RoundedCornerShape(u * 2.4f)).background(bg)
+                .padding(horizontal = u * 5f, vertical = u * 2.6f)
+        ) { Text(title, fontSize = fs(6f), fontWeight = FontWeight.Bold, color = fg, maxLines = 1) }
+    }
+    @Composable
+    fun card(i: Int, content: @Composable () -> Unit) {
+        Box(
+            Modifier.line(i).fillMaxWidth().clip(RoundedCornerShape(u * 3f)).background(cardBg)
+                .border(u * 0.4f, border, RoundedCornerShape(u * 3f)).padding(horizontal = u * 5f, vertical = u * 3.6f)
+        ) { content() }
+    }
     Surface(
         color = Color.White,
         contentColor = ink,
@@ -1356,69 +1506,86 @@ private fun PrintedPaper(t: Float, u: androidx.compose.ui.unit.Dp, modifier: Mod
         shadowElevation = 16.dp,
         modifier = modifier.aspectRatio(1f / 1.414f),
     ) {
-        Column(Modifier.padding(horizontal = u * 20f, vertical = u * 18f)) {
-            Row(Modifier.line(0)) {
-                Text("БУРТ ${by.kucha.app.BuildConfig.VERSION_NAME}", fontSize = fs(6.5f), color = grey, letterSpacing = fs(0.9f), modifier = Modifier.weight(1f))
-                Text("12.12.2026 21:30", fontSize = fs(6.5f), color = grey)
-            }
-            Box(Modifier.padding(vertical = u * 5f).fillMaxWidth().height(u * 0.6f).background(rule).line(0))
-            Text("Расчёт массы буртов", fontSize = fs(16f), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = u * 6f).line(1))
-            Text("Бурт в 2 яруса · верхний ряд = (Д − 1) × (Ш − 1)", fontSize = fs(6.5f), color = grey, modifier = Modifier.line(2))
-            Spacer(Modifier.height(u * 10f))
-            Row(Modifier.line(3), horizontalArrangement = Arrangement.spacedBy(u * 6f)) {
-                listOf("Буртов" to "${(3 * count).roundToInt()}", "Контейнеров" to "${(709 * count).roundToInt()}", "Общая масса" to "${(569 * count).roundToInt()} т").forEach { (k, v) ->
-                    Column(
-                        Modifier.weight(1f).border(u * 0.6f, rule, RoundedCornerShape(u * 4f)).padding(horizontal = u * 6f, vertical = u * 5f)
-                    ) {
-                        Text(k, fontSize = fs(5.5f), color = grey, maxLines = 1)
-                        Text(v, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1)
+        Column {
+            Box(Modifier.fillMaxWidth().height(u * 3.4f).background(accent).line(0))
+            Column(Modifier.padding(horizontal = u * 16f, vertical = u * 10f)) {
+                Row(Modifier.line(0), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("БУРТ", fontSize = fs(13f), fontWeight = FontWeight.Bold, lineHeight = fs(14f))
+                        Text("расчёт массы буртов из контейнеров", fontSize = fs(5.2f), color = muted, maxLines = 1)
+                    }
+                    Box(Modifier.border(u * 0.4f, accent, RoundedCornerShape(u * 3f)).padding(horizontal = u * 4f, vertical = u * 2.4f)) {
+                        Text("12.12.2026 · 21:30", fontSize = fs(5.2f), fontWeight = FontWeight.Bold, color = accent, maxLines = 1)
                     }
                 }
-            }
-            Spacer(Modifier.height(u * 12f))
-            val weights = listOf(0.07f, 0.33f, 0.17f, 0.17f, 0.13f, 0.13f)
-            @Composable
-            fun cells(values: List<String>, color: Color, size: Float, boldLast: Boolean, modifier: Modifier) {
-                Row(modifier.fillMaxWidth().padding(vertical = u * 3.2f)) {
-                    values.forEachIndexed { i, v ->
-                        Text(
-                            v, fontSize = fs(size), color = if (i == 0) grey else color, maxLines = 1,
-                            fontWeight = if (boldLast && i == values.lastIndex) FontWeight.Bold else FontWeight.Normal,
-                            textAlign = if (i >= 2) TextAlign.End else TextAlign.Start,
-                            modifier = Modifier.weight(weights[i]),
-                        )
+                Box(Modifier.padding(vertical = u * 5f).fillMaxWidth().height(u * 0.8f).background(accent).line(1))
+                header("Σ  ИТОГО", Color(0xFF2E7D32), Color.White, 1)
+                Spacer(Modifier.height(u * 3f))
+                card(2) {
+                    Row {
+                        listOf(
+                            "БУРТОВ" to "${(3 * count).roundToInt()}",
+                            "КОНТЕЙНЕРОВ" to "${(709 * count).roundToInt()}",
+                            "ОБЩАЯ МАССА" to "${(569 * count).roundToInt()} т",
+                        ).forEachIndexed { i, (k, v) ->
+                            Column(Modifier.weight(1f)) {
+                                Text(k, fontSize = fs(4.2f), color = muted, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(v, fontSize = fs(9.5f), fontWeight = FontWeight.Bold, color = if (i == 2) accent else ink, maxLines = 1)
+                            }
+                        }
                     }
                 }
-            }
-            cells(listOf("№", "Название", "Ряд", "Конт.", "Масса", "Итого"), grey, 5.5f, false, Modifier.line(4))
-            Box(Modifier.fillMaxWidth().height(u * 0.9f).background(ink).line(4))
-            rows.forEachIndexed { i, r ->
-                Box(Modifier.line(5 + i).background(if (i % 2 == 1) Color(0xFFF4F4F4) else Color.Transparent)) {
-                    cells(r, ink, 6.5f, true, Modifier)
+                Spacer(Modifier.height(u * 6f))
+                header("БУРТЫ ИЗ КОНТЕЙНЕРОВ", Color(0xFF1565C0), Color.White, 3)
+                rows.forEachIndexed { i, (name, note, tons) ->
+                    Spacer(Modifier.height(u * 3f))
+                    card(4 + i) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(u * 10f).clip(CircleShape).background(rowColors[i]), contentAlignment = Alignment.Center) {
+                                Text("${i + 1}", fontSize = fs(5f), fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                            Spacer(Modifier.width(u * 4f))
+                            Column(Modifier.weight(1f)) {
+                                Text(name, fontSize = fs(5.6f), fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(note, fontSize = fs(4.4f), color = muted, maxLines = 1)
+                            }
+                            Text(tons, fontSize = fs(7.5f), fontWeight = FontWeight.Bold, color = rowColors[i], maxLines = 1)
+                        }
+                    }
                 }
-                Box(Modifier.fillMaxWidth().height(u * 0.5f).background(rule).line(5 + i))
+                Spacer(Modifier.height(u * 6f))
+                header("МЕТОДИКА РАСЧЁТА", Color(0xFFE3E7EC), Color(0xFF1F2937), 7)
+                Spacer(Modifier.height(u * 3f))
+                card(8) { Text("верхний ряд = (Д − 1) × (Ш − 1) · масса = конт. × масса конт.", fontSize = fs(4.4f), maxLines = 1) }
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.fillMaxWidth().height(u * 0.5f).background(Color(0xFFC5CFD9)).line(9))
+                Row(Modifier.padding(top = u * 3f).line(9), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Сформировано в приложении «Бурт»", fontSize = fs(4.6f), color = muted, modifier = Modifier.weight(1f), maxLines = 1)
+                    MiniQr(Modifier.size(u * 18f))
+                }
             }
-            Box(Modifier.fillMaxWidth().height(u * 0.9f).background(ink).line(8))
-            // Итоговая строка с «бегущей» подсветкой
-            Box(Modifier.line(8)) {
-                Box(
-                    Modifier.matchParentSize().graphicsLayer { alpha = if (sweep in 0.001f..0.999f) 1f else 0f }
-                        .background(
-                            androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                0f to Color.Transparent,
-                                (sweep - 0.15f).coerceIn(0f, 1f) to Color.Transparent,
-                                sweep.coerceIn(0f, 1f) to Color(0xFFFFE9A8),
-                                (sweep + 0.15f).coerceIn(0f, 1f) to Color.Transparent,
-                                1f to Color.Transparent,
-                            )
-                        )
-                )
-                cells(listOf("", "Итого", "", "709", "", "569"), ink, 7.5f, true, Modifier)
-            }
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.fillMaxWidth().height(u * 0.6f).background(rule).line(9))
-            Text("Рассчитано в приложении «Бурт»", fontSize = fs(5.5f), color = grey, modifier = Modifier.padding(top = u * 4f).line(9))
         }
+    }
+}
+
+/** Условный QR-код для демонстраций (настоящий — на картинке «Поделиться»). */
+@Composable
+private fun MiniQr(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val n = 21
+        val m = size.minDimension / n
+        fun finder(x: Int, y: Int) {
+            drawRect(Color.Black, Offset(x * m, y * m), androidx.compose.ui.geometry.Size(7 * m, 7 * m))
+            drawRect(Color.White, Offset((x + 1) * m, (y + 1) * m), androidx.compose.ui.geometry.Size(5 * m, 5 * m))
+            drawRect(Color.Black, Offset((x + 2) * m, (y + 2) * m), androidx.compose.ui.geometry.Size(3 * m, 3 * m))
+        }
+        for (yy in 0 until n) for (xx in 0 until n) {
+            val inFinder = (xx < 8 && yy < 8) || (xx > 12 && yy < 8) || (xx < 8 && yy > 12)
+            if (!inFinder && ((xx * 7 + yy * 13 + xx * yy) % 5 < 2)) {
+                drawRect(Color.Black, Offset(xx * m, yy * m), androidx.compose.ui.geometry.Size(m, m))
+            }
+        }
+        finder(0, 0); finder(14, 0); finder(0, 14)
     }
 }
 
@@ -1886,41 +2053,55 @@ private fun DemoChoice(title: String, sub: String, selected: Boolean, modifier: 
 }
 
 
-/** Миниатюра картинки «Поделиться»: белый лист A4 — заголовок, три рамки итогов, таблица буртов. */
+/** Миниатюра картинки «Поделиться»: лист A4 — шапка, цветные разделы, карточки буртов, QR-код. */
 @Composable
 private fun MiniShareImage(modifier: Modifier = Modifier) {
-    androidx.compose.foundation.Canvas(modifier.aspectRatio(1654f / 2339f).clip(RoundedCornerShape(4.dp))) {
-        val u = size.width / 1654f
-        val ink = Color(0xFF1A1A1A)
-        val grey = Color(0xFF9A9A9A)
-        val rule = Color(0xFFD0D0D0)
-        fun bar(color: Color, x: Float, y: Float, w: Float, h: Float) = drawRoundRect(
-            color, Offset(x * u, y * u), androidx.compose.ui.geometry.Size(w * u, h * u), androidx.compose.ui.geometry.CornerRadius(h * u / 2),
+    androidx.compose.foundation.Canvas(modifier.aspectRatio(1240f / 1754f).clip(RoundedCornerShape(4.dp))) {
+        val u = size.width / 1240f
+        val ink = Color(0xFF141920)
+        val muted = Color(0xFFA0AAB6)
+        val accent = Color(0xFF1B4F8A)
+        val cardBg = Color(0xFFF1F4F8)
+        val rowColors = listOf(Color(0xFF1565C0), Color(0xFF2E7D32), Color(0xFFA9502F), Color(0xFF6A1B9A))
+        fun rr(color: Color, x: Float, y: Float, w: Float, h: Float, r: Float = 10f) = drawRoundRect(
+            color, Offset(x * u, y * u), androidx.compose.ui.geometry.Size(w * u, h * u), androidx.compose.ui.geometry.CornerRadius(r * u),
         )
-        fun hline(y: Float, color: Color = rule, w: Float = 3f) = drawLine(color, Offset(120 * u, y * u), Offset(1534 * u, y * u), strokeWidth = w * u)
         drawRect(Color.White)
-        bar(grey, 120f, 125f, 180f, 28f)
-        hline(190f)
-        bar(ink, 120f, 250f, 820f, 76f)
-        bar(grey, 120f, 360f, 1100f, 30f)
-        repeat(3) { i ->
-            val x = 120f + i * 481f
-            drawRoundRect(rule, Offset(x * u, 450 * u), androidx.compose.ui.geometry.Size(451 * u, 190 * u), androidx.compose.ui.geometry.CornerRadius(20 * u), style = androidx.compose.ui.graphics.drawscope.Stroke(3 * u))
-            bar(ink, x + 36f, 550f, 200f, 56f)
+        drawRect(accent, Offset.Zero, androidx.compose.ui.geometry.Size(size.width, 14 * u))
+        rr(ink, 68f, 70f, 230f, 48f, 8f)
+        rr(muted, 68f, 132f, 420f, 20f)
+        drawRoundRect(accent, Offset(880 * u, 74 * u), androidx.compose.ui.geometry.Size(292 * u, 56 * u), androidx.compose.ui.geometry.CornerRadius(14 * u), style = androidx.compose.ui.graphics.drawscope.Stroke(3 * u))
+        rr(accent, 68f, 172f, 1104f, 4f, 2f)
+        var y = 206f
+        rr(Color(0xFF2E7D32), 68f, y, 1104f, 44f); y += 56f
+        rr(cardBg, 68f, y, 1104f, 104f, 12f)
+        repeat(3) { i -> rr(if (i == 2) accent else ink, 92f + i * 368f, y + 50f, 180f, 36f, 6f) }
+        y += 138f
+        rr(Color(0xFF1565C0), 68f, y, 1104f, 44f); y += 56f
+        repeat(4) { i ->
+            rr(cardBg, 68f, y, 1104f, 96f, 12f)
+            drawCircle(rowColors[i], 24f * u, Offset(116f * u, (y + 48f) * u))
+            rr(ink, 158f, y + 24f, 240f, 22f, 6f)
+            rr(muted, 158f, y + 56f, 520f, 16f, 6f)
+            rr(rowColors[i], 1010f, y + 34f, 138f, 30f, 6f)
+            y += 108f
         }
-        hline(756f, ink, 4f)
-        repeat(6) { i ->
-            val y = 756f + i * 76f
-            if (i % 2 == 1) drawRect(Color(0xFFF3F3F3), Offset(120 * u, y * u), androidx.compose.ui.geometry.Size(1414 * u, 76 * u))
-            bar(ink.copy(alpha = 0.7f), 210f, y + 26f, 300f, 24f)
-            bar(ink.copy(alpha = 0.7f), 840f, y + 26f, 120f, 24f)
-            bar(ink, 1414f, y + 26f, 120f, 24f)
-            hline(y + 76f)
+        y += 22f
+        rr(Color(0xFFE3E7EC), 68f, y, 1104f, 44f); y += 56f
+        rr(cardBg, 68f, y, 1104f, 80f, 12f)
+        val fy = 1754f - 156f
+        rr(Color(0xFFC5CFD9), 68f, fy, 1104f, 2f, 1f)
+        rr(muted, 68f, fy + 26f, 560f, 16f)
+        rr(muted, 68f, fy + 54f, 420f, 16f)
+        // QR-код
+        val qx = 1060f; val qy = fy + 14f; val m = 112f / 21f
+        for (yy in 0 until 21) for (xx in 0 until 21) {
+            val f = (xx < 7 && yy < 7) || (xx > 13 && yy < 7) || (xx < 7 && yy > 13)
+            val on = if (f) {
+                val lx = if (xx > 13) xx - 14 else xx; val ly = if (yy > 13) yy - 14 else yy
+                lx == 0 || ly == 0 || lx == 6 || ly == 6 || (lx in 2..4 && ly in 2..4)
+            } else (xx * 7 + yy * 13 + xx * yy) % 5 < 2
+            if (on) drawRect(Color.Black, Offset((qx + xx * m) * u, (qy + yy * m) * u), androidx.compose.ui.geometry.Size(m * u + 0.5f, m * u + 0.5f))
         }
-        hline(756f + 6 * 76f, ink, 4f)
-        bar(ink, 210f, 1260f, 200f, 34f)
-        bar(ink, 1374f, 1260f, 160f, 34f)
-        hline(2189f)
-        bar(grey, 120f, 2220f, 700f, 26f)
     }
 }
