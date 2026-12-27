@@ -83,6 +83,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -815,9 +816,12 @@ private fun DecimalField(
     val state = androidx.compose.foundation.text.input.rememberTextFieldState(value)
     val currentValue by rememberUpdatedState(value)
     val currentOnChange by rememberUpdatedState(onValueChange)
-    // Значение сменилось снаружи (другой бурт, выбор продукта) — показываем его в поле
-    LaunchedEffect(value) {
-        if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
+    // Значение сменилось снаружи (другой бурт, выбор продукта) — показываем его в поле.
+    // Пока поле в фокусе, источник — сам ввод: иначе запоздалое «эхо» из хранилища («1,»)
+    // перезаписывало уже набранный текст («1,2») и при быстром вводе терялся символ.
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(value, focused) {
+        if (!focused && state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
     }
     // Ввод пользователя — в хранилище
     LaunchedEffect(state) {
@@ -836,7 +840,7 @@ private fun DecimalField(
     )
     OutlinedTextField(
         state = state,
-        modifier = modifier,
+        modifier = modifier.onFocusChanged { focused = it.isFocused },
         textStyle = (if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
             .copy(textAlign = TextAlign.Center),
         labelPosition = centered,
