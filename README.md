@@ -43,8 +43,8 @@
 |---|---|
 | **Android** | 12 (API 31) и новее |
 | **Процессор** | arm64-v8a |
-| **Интернет** | только для погоды и обновлений |
+| **Интернет** | только для обновлений |
 
 ---
 
-<sub>Лицензия [Apache 2.0](LICENSE) · [История версий](CHANGELOG.md) · Погода: фактические наблюдения аэропорта Гомель (METAR, [aviationweather.gov](https://aviationweather.gov)), запасной источник — [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0)</sub>
+<sub>Лицензия [Apache 2.0](LICENSE) · [История версий](CHANGELOG.md) · Погода: фактические наблюдения г. Гомель (METAR, [aviationweather.gov](https://aviationweather.gov)), запасной источник — [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0)</sub>
