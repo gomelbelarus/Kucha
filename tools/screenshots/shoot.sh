@@ -81,6 +81,7 @@ tap_node c2 text "Прибавить" 800 1500; shot pile-corr 3
 # 4. Ввод с клавиатурой
 tap_node pile2 text "22"; shot keyboard 3
 adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
+shot home2 3  # главный экран после корректировки
 
 # 5. Поделиться
 tap_node home2 content-desc "Поделиться всеми буртами" 852 209; shot share 5
@@ -97,6 +98,7 @@ tap_node land text "Бурт №1"; shot land 3  # верхний бурт (пе
 
 # Светлая тема (на всякий случай)
 adb shell settings put system user_rotation 0
+sleep 3; adb shell input keyevent 4  # из бурта — на главный экран
 adb shell cmd uimode night no
 sleep 4; shot home-light 4
 tap_node hl text "Бурт №1" 540 1300; shot pile-light 3
