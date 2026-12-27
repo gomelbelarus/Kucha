@@ -73,8 +73,13 @@ dump home
 tap_node home text "Бурт №1" 540 1470; shot pile 3
 dump pile
 
+# 3а. Корректировка: окно выбора, ввод значения, отметка «скорректировано»
+tap_node c0 text "Корректировка" 820 560; shot corr1 3
+tap_node c1 text "Прибавление" 380 1300; sleep 2; adb shell input text "2"; shot corr2 2
+tap_node c2 text "Прибавить" 800 1500; shot pile-corr 3
+
 # 4. Ввод с клавиатурой
-tap_node pile text "22"; shot keyboard 3
+tap_node pile2 text "22"; shot keyboard 3
 adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
 
 # 5. Поделиться
@@ -88,12 +93,14 @@ adb shell input keyevent 4; sleep 2
 adb shell settings put system user_rotation 1
 sleep 4
 shot land0 3
-tap_node land text "Северный"; shot land 3  # верхний бурт: «Бурт №1» в ландшафте под панелью кнопок
+tap_node land text "Бурт №1"; shot land 3  # верхний бурт (первая запись — сверху)
 
 # Светлая тема (на всякий случай)
 adb shell settings put system user_rotation 0
 adb shell cmd uimode night no
 sleep 4; shot home-light 4
+tap_node hl text "Бурт №1" 540 1300; shot pile-light 3
+adb shell input keyevent 4; sleep 2
 
 # 7. Сыпучий продукт (тёмная тема)
 adb shell cmd uimode night yes
