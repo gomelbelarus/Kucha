@@ -15,7 +15,7 @@
 
 ### Motorola Signature 27 — тёмная тема
 
-![Демонстрационный макет «Бурта» на Motorola Signature 27 в тёмной теме: задняя панель, список буртов и бурт с корректировкой](media/signature-27-dark.png)
+![Демонстрационный макет «Бурта» на Motorola Signature 27 в тёмной теме: задняя панель, список буртов и карточка бурта](media/signature-27-dark.png)
 
 ### Motorola Signature 27 — светлая тема
 
