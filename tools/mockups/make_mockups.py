@@ -236,10 +236,8 @@ def trio(a, b, c, name, screen_h=1260):
 def hero(dark=True):
     """Задняя панель и два экрана: список буртов и бурт с корректировкой."""
     sh = 1260
-    # главный экран после корректировки (home2), чтобы итоги совпадали с карточкой бурта
-    hn = "home2" if os.path.exists(os.path.join(SHOTS, "home2.png")) else "home"
-    home = front(shot(hn if dark else "home-light"), sh)
-    pile = front(shot("pile-corr" if dark else "pile-light"), sh)
+    home = front(shot("home" if dark else "home-light"), sh)
+    pile = front(shot("pile" if dark else "pile-light"), sh)
     bk = back(home.height - 40, OLIVE if dark else (88, 86, 82))
     top = (1560 - home.height) // 2 - 10
     scene([(bk, 560, top + 20), (home, 1200, top), (pile, 1840, top)],

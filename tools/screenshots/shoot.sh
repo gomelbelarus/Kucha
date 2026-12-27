@@ -73,15 +73,16 @@ dump home
 tap_node home text "Бурт №1" 540 1470; shot pile 3
 dump pile
 
-# 3а. Корректировка: окно выбора, ввод значения, отметка «скорректировано»
+# 3а. Корректировка: окно выбора и ввод значения (без применения)
 tap_node c0 text "Корректировка" 820 560; shot corr1 3
 tap_node c1 text "Прибавление" 380 1300; sleep 2; adb shell input text "2"; shot corr2 2
-tap_node c2 text "Прибавить" 800 1500; shot pile-corr 3
+# корректировку не применяем — на рендерах все цифры строго по размерам
+tap_node c2 text "Назад" 540 1180; sleep 2
+tap_node c3 text "Отмена" 800 1557; sleep 2
 
 # 4. Ввод с клавиатурой
 tap_node pile2 text "22"; shot keyboard 3
 adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
-shot home2 3  # главный экран после корректировки
 
 # 5. Поделиться
 tap_node home2 content-desc "Поделиться всеми буртами" 852 209; shot share 5
