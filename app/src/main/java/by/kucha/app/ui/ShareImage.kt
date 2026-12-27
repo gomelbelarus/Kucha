@@ -35,8 +35,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * «Поделиться» картинкой: все бурты на листе A4 в оформлении «Журнала» — цветные шапки разделов,
- * карточки буртов, подвал с QR-кодом на страницу приложения. Открывает системное окно «Поделиться».
+ * «Поделиться» картинкой: все бурты на листе A4 в оформлении «Журнала» — приглушённые цветные шапки
+ * разделов с чёрным текстом, карточки буртов, подвал из трёх строк и QR-код на страницу приложения.
  */
 suspend fun shareAllPilesImage(context: Context, piles: List<Pile>, scheme: ColorScheme) =
     shareRenderedImage(context) { renderAllPilesImage(piles, scheme) }
@@ -93,20 +93,20 @@ private val MUTED = 0xFF546070.toInt()
 private val CARD_BG = 0xFFF7F9FC.toInt()
 private val BORDER = 0xFFD5DCE4.toInt()
 private val RULE = 0xFFC5CFD9.toInt()
-private val GREEN = 0xFF2E7D32.toInt()
-private val BLUE = 0xFF1565C0.toInt()
-private val RUST = 0xFFA9502F.toInt()
-private val GRAY_BG = 0xFFE3E7EC.toInt()
-private val GRAY_FG = 0xFF1F2937.toInt()
+// Приглушённая палитра как в «Журнале»: одна светлота и насыщенность, текст на ней — чёрный
+private val KHAKI = 0xFFCCC899.toInt()      // ИТОГО
+private val DUSTY_BLUE = 0xFF8FB6D6.toInt() // бурты из контейнеров
+private val CLAY = 0xFFCDAA98.toInt()       // бурты сыпучего продукта
+private val BLACK = 0xFF000000.toInt()
 private val WHITE = 0xFFFFFFFF.toInt()
 
-/** Цвета номеров буртов — по кругу. */
+/** Цвета кружков с номерами буртов — по кругу, в той же приглушённой гамме. */
 private val ROW_COLORS = intArrayOf(
-    0xFF1565C0.toInt(), 0xFF2E7D32.toInt(), 0xFFA9502F.toInt(),
-    0xFF6A1B9A.toInt(), 0xFF00838F.toInt(), 0xFFB26A00.toInt(),
+    0xFF8FB6D6.toInt(), 0xFFCCC899.toInt(), 0xFFCDAA98.toInt(),
+    0xFFAFC6A3.toInt(), 0xFFC4B5D6.toInt(), 0xFFE2C799.toInt(),
 )
 
-private enum class SectionIcon { SUM, CUBES, PILE, INFO }
+private enum class SectionIcon { SUM, CUBES, PILE }
 
 private class SheetRow(
     val title: String,
@@ -122,7 +122,6 @@ private class SheetSpec(
     val listIcon: SectionIcon,
     val stats: List<Pair<String, String>>,
     val rows: List<SheetRow>,
-    val method: String,
 )
 
 fun renderAllPilesImage(piles: List<Pile>, @Suppress("UNUSED_PARAMETER") scheme: ColorScheme): Bitmap {
@@ -142,7 +141,7 @@ fun renderAllPilesImage(piles: List<Pile>, @Suppress("UNUSED_PARAMETER") scheme:
         SheetSpec(
             subtitle = "расчёт массы буртов из контейнеров",
             listTitle = "БУРТЫ ИЗ КОНТЕЙНЕРОВ",
-            listColor = BLUE,
+            listColor = DUSTY_BLUE,
             listIcon = SectionIcon.CUBES,
             stats = listOf(
                 "БУРТОВ" to fmt(piles.size.toLong()),
@@ -150,9 +149,6 @@ fun renderAllPilesImage(piles: List<Pile>, @Suppress("UNUSED_PARAMETER") scheme:
                 "ОБЩАЯ МАССА" to "${fmt(totalTons)} т",
             ),
             rows = rows,
-            method = "Бурт в 2 яруса: нижний ряд — длина × ширина, верхний — (длина − 1) × (ширина − 1). " +
-                "Масса = количество контейнеров × масса контейнера (0,5 или 1 т)." +
-                if (piles.any { it.corrected }) " Масса скорректированных буртов указана с учётом корректировки." else "",
         )
     )
 }
@@ -174,7 +170,7 @@ fun renderBulkImage(piles: List<BulkPile>): Bitmap {
         SheetSpec(
             subtitle = "расчёт массы сыпучего продукта",
             listTitle = "БУРТЫ СЫПУЧЕГО ПРОДУКТА",
-            listColor = RUST,
+            listColor = CLAY,
             listIcon = SectionIcon.PILE,
             stats = listOf(
                 "БУРТОВ" to fmt(piles.size.toLong()),
@@ -182,9 +178,6 @@ fun renderBulkImage(piles: List<BulkPile>): Bitmap {
                 "ОБЩАЯ МАССА" to "${fmtTons(totalTons)} т",
             ),
             rows = rows,
-            method = "Усечённая пирамида, откосы KCl ≈ 30° со всех сторон: r = H / tg 30°, l = L − 2r, b = B − 2r; " +
-                "V = H/6 · (L·B + l·b + (L + l)(B + b)), m = V × ρ. ρ и угол откоса — средние значения ОАО «Беларуськалий»." +
-                if (piles.any { it.corrected }) " Масса скорректированных буртов указана с учётом корректировки." else "",
         )
     )
 }
@@ -198,11 +191,6 @@ private fun renderSheet(spec: SheetSpec): Bitmap {
     val contentW = PAGE_W - MX * 2
     val padX = 24f
     val padY = 18f
-    val methodPaint = paint(18f, INK)
-    val method = android.text.StaticLayout.Builder
-        .obtain(spec.method, 0, spec.method.length, methodPaint, (contentW - padX * 2).toInt())
-        .setLineSpacing(5f, 1f)
-        .build()
 
     fun rowH(r: SheetRow) = padY * 2 + 30f + 6f + 24f + if (r.correction != null) 6f + 22f else 0f
 
@@ -210,7 +198,6 @@ private fun renderSheet(spec: SheetSpec): Bitmap {
     var need = HEADER_TOP + 108f + 34f
     need += 56f + 104f + 12f + 22f
     need += 56f + (if (spec.rows.isEmpty()) 64f else spec.rows.sumOf { (rowH(it) + 12f).toDouble() }.toFloat()) + 22f
-    need += 56f + method.height + padY * 2 + 12f + 22f
     need += FOOTER_H + 24f
     val pageH = maxOf(PAGE_MIN_H, need)
 
@@ -270,7 +257,7 @@ private fun renderSheet(spec: SheetSpec): Bitmap {
     }
 
     // 1. Итого
-    sectionHeader("ИТОГО", GREEN, WHITE, SectionIcon.SUM)
+    sectionHeader("ИТОГО", KHAKI, BLACK, SectionIcon.SUM)
     card(104f)
     val colW = contentW / spec.stats.size
     spec.stats.forEachIndexed { i, (label, value) ->
@@ -280,21 +267,21 @@ private fun renderSheet(spec: SheetSpec): Bitmap {
             c.drawLine(left + i * colW, y + 18f, left + i * colW, y + 86f, stroke)
         }
         c.drawText(label, x, y + 36f, paint(18f, MUTED, bold).apply { letterSpacing = 0.06f })
-        val vp = paint(40f, if (i == spec.stats.lastIndex) ACCENT else INK, bold)
+        val vp = paint(40f, BLACK, bold)
         while (vp.measureText(value) > colW - padX * 2 && vp.textSize > 22f) vp.textSize -= 2f
         c.drawText(value, x, y + 84f, vp)
     }
     y += 104f + 12f + 22f
 
     // 2. Бурты — по карточке на каждый, все до одного
-    sectionHeader(spec.listTitle, spec.listColor, WHITE, spec.listIcon)
+    sectionHeader(spec.listTitle, spec.listColor, BLACK, spec.listIcon)
     if (spec.rows.isEmpty()) {
         c.drawText("— буртов нет —", left + 18f, y + 36f, paint(20f, 0xFF8A95A5.toInt(), Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)))
         y += 64f
     }
-    val titleRowP = paint(23f, INK, bold)
-    val noteP = paint(19f, 0xFF2B3440.toInt())
-    val corrP = paint(17f, RUST, bold)
+    val titleRowP = paint(23f, BLACK, bold)
+    val noteP = paint(19f, BLACK)
+    val corrP = paint(17f, BLACK, Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC))
     spec.rows.forEachIndexed { i, r ->
         val h = rowH(r)
         card(h)
@@ -304,10 +291,10 @@ private fun renderSheet(spec: SheetSpec): Bitmap {
         val cy = y + h / 2f
         fill.color = color
         c.drawCircle(cx, cy, 24f, fill)
-        val noP = paint(if (i + 1 >= 100) 17f else 21f, WHITE, bold, Paint.Align.CENTER)
+        val noP = paint(if (i + 1 >= 100) 17f else 21f, BLACK, bold, Paint.Align.CENTER)
         c.drawText("${i + 1}", cx, cy + noP.textSize * 0.36f, noP)
         // Масса справа
-        val valueP = paint(30f, color, bold, Paint.Align.RIGHT)
+        val valueP = paint(30f, BLACK, bold, Paint.Align.RIGHT)
         val valueW = valueP.measureText(r.value)
         c.drawText(r.value, right - padX, cy + 11f, valueP)
         // Название, строка расчёта и отметка корректировки
@@ -323,25 +310,34 @@ private fun renderSheet(spec: SheetSpec): Bitmap {
         }
         y += h + 12f
     }
-    y += 22f
-
-    // 3. Методика
-    sectionHeader("МЕТОДИКА РАСЧЁТА", GRAY_BG, GRAY_FG, SectionIcon.INFO)
-    card(method.height + padY * 2)
-    c.save()
-    c.translate(left + padX, y + padY)
-    method.draw(c)
-    c.restore()
-
-    // Подвал: подпись, ссылка и QR-код на страницу приложения
+    // Подвал как в «Журнале»: три строки слева, QR-код на страницу приложения справа
     val footerY = pageH - FOOTER_H
     stroke.color = RULE; stroke.strokeWidth = 1.5f
     c.drawLine(left, footerY, right, footerY, stroke)
-    val stamp = SimpleDateFormat("dd.MM.yyyy HH:mm", ru).format(now)
-    c.drawText("Сформировано в приложении «Бурт» ${BuildConfig.VERSION_NAME} · $stamp", left, footerY + 38f, paint(18f, 0xFF758294.toInt()))
-    c.drawText("Скачать приложение: github.com/gomelbelarus/Kucha", left, footerY + 66f, paint(18f, 0xFF758294.toInt()))
+    val footerP = paint(18f, 0xFF758294.toInt())
+    footerLines(now).forEachIndexed { i, line ->
+        c.drawText(line, left, footerY + 34f + i * 26f, footerP)
+    }
     drawQr(c, APP_URL, right - QR_SIZE, footerY + 14f, QR_SIZE)
     return bmp
+}
+
+/**
+ * Подвал листа — три строки:
+ *  «Сформировано в приложении «Бурт»»,
+ *  «Версия приложения: 2.32» (из сборки),
+ *  «Время формирования: 02 часа 19 минут» (дата — в рамке в шапке).
+ */
+private fun footerLines(now: Date): List<String> {
+    val cal = java.util.Calendar.getInstance().apply { time = now }
+    val h = cal.get(java.util.Calendar.HOUR_OF_DAY)
+    val m = cal.get(java.util.Calendar.MINUTE)
+    return listOf(
+        "Сформировано в приложении «Бурт»",
+        "Версия приложения: ${BuildConfig.VERSION_NAME}",
+        "Время формирования: ${String.format(Locale.ROOT, "%02d", h)} ${plural(h.toLong(), "час", "часа", "часов")} " +
+            "${String.format(Locale.ROOT, "%02d", m)} ${plural(m.toLong(), "минута", "минуты", "минут")}",
+    )
 }
 
 /** QR-код модулями (векторно) — чёткий при любом масштабе листа. */
@@ -360,7 +356,7 @@ private fun drawQr(c: Canvas, content: String, x: Float, y: Float, size: Float) 
     }
 }
 
-/** Значки шапок разделов: Σ, бурт из контейнеров (2 яруса), бурт сыпучего продукта, «i». */
+/** Значки шапок разделов: Σ, бурт из контейнеров (2 яруса), бурт сыпучего продукта. */
 private fun drawSectionIcon(c: Canvas, icon: SectionIcon, x: Float, y: Float, s: Float, color: Int) {
     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL }
     when (icon) {
@@ -392,12 +388,6 @@ private fun drawSectionIcon(c: Canvas, icon: SectionIcon, x: Float, y: Float, s:
                 close()
             }
             c.drawPath(path, p)
-        }
-        SectionIcon.INFO -> {
-            val st = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.STROKE; strokeWidth = s * 0.1f }
-            c.drawCircle(x + s / 2f, y + s / 2f, s * 0.44f, st)
-            c.drawCircle(x + s / 2f, y + s * 0.3f, s * 0.07f, p)
-            c.drawRoundRect(RectF(x + s * 0.44f, y + s * 0.42f, x + s * 0.56f, y + s * 0.76f), s * 0.05f, s * 0.05f, p)
         }
     }
 }

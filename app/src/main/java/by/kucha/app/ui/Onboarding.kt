@@ -1472,7 +1472,8 @@ private fun PrintedPaper(t: Float, u: androidx.compose.ui.unit.Dp, modifier: Mod
     val accent = Color(0xFF1B4F8A)
     val cardBg = Color(0xFFF7F9FC)
     val border = Color(0xFFD5DCE4)
-    val rowColors = listOf(Color(0xFF1565C0), Color(0xFF2E7D32), Color(0xFFA9502F))
+    // Приглушённая палитра листа «Поделиться» (как в «Журнале»), текст — чёрный
+    val rowColors = listOf(Color(0xFF8FB6D6), Color(0xFFCCC899), Color(0xFFCDAA98))
     fun reveal(i: Int) = ease(seg(t, 1550f + i * 170f, 1550f + i * 170f + 380f))
     fun Modifier.line(i: Int) = graphicsLayer {
         val r = reveal(i)
@@ -1519,7 +1520,7 @@ private fun PrintedPaper(t: Float, u: androidx.compose.ui.unit.Dp, modifier: Mod
                     }
                 }
                 Box(Modifier.padding(vertical = u * 5f).fillMaxWidth().height(u * 0.8f).background(accent).line(1))
-                header("Σ  ИТОГО", Color(0xFF2E7D32), Color.White, 1)
+                header("Σ  ИТОГО", Color(0xFFCCC899), Color.Black, 1)
                 Spacer(Modifier.height(u * 3f))
                 card(2) {
                     Row {
@@ -1530,37 +1531,37 @@ private fun PrintedPaper(t: Float, u: androidx.compose.ui.unit.Dp, modifier: Mod
                         ).forEachIndexed { i, (k, v) ->
                             Column(Modifier.weight(1f)) {
                                 Text(k, fontSize = fs(4.2f), color = muted, fontWeight = FontWeight.Bold, maxLines = 1)
-                                Text(v, fontSize = fs(9.5f), fontWeight = FontWeight.Bold, color = if (i == 2) accent else ink, maxLines = 1)
+                                Text(v, fontSize = fs(9.5f), fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1)
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(u * 6f))
-                header("БУРТЫ ИЗ КОНТЕЙНЕРОВ", Color(0xFF1565C0), Color.White, 3)
+                header("БУРТЫ ИЗ КОНТЕЙНЕРОВ", Color(0xFF8FB6D6), Color.Black, 3)
                 rows.forEachIndexed { i, (name, note, tons) ->
                     Spacer(Modifier.height(u * 3f))
                     card(4 + i) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(u * 10f).clip(CircleShape).background(rowColors[i]), contentAlignment = Alignment.Center) {
-                                Text("${i + 1}", fontSize = fs(5f), fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("${i + 1}", fontSize = fs(5f), fontWeight = FontWeight.Bold, color = Color.Black)
                             }
                             Spacer(Modifier.width(u * 4f))
                             Column(Modifier.weight(1f)) {
                                 Text(name, fontSize = fs(5.6f), fontWeight = FontWeight.Bold, maxLines = 1)
-                                Text(note, fontSize = fs(4.4f), color = muted, maxLines = 1)
+                                Text(note, fontSize = fs(4.4f), color = Color.Black, maxLines = 1)
                             }
-                            Text(tons, fontSize = fs(7.5f), fontWeight = FontWeight.Bold, color = rowColors[i], maxLines = 1)
+                            Text(tons, fontSize = fs(7.5f), fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1)
                         }
                     }
                 }
-                Spacer(Modifier.height(u * 6f))
-                header("МЕТОДИКА РАСЧЁТА", Color(0xFFE3E7EC), Color(0xFF1F2937), 7)
-                Spacer(Modifier.height(u * 3f))
-                card(8) { Text("верхний ряд = (Д − 1) × (Ш − 1) · масса = конт. × масса конт.", fontSize = fs(4.4f), maxLines = 1) }
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.fillMaxWidth().height(u * 0.5f).background(Color(0xFFC5CFD9)).line(9))
-                Row(Modifier.padding(top = u * 3f).line(9), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Сформировано в приложении «Бурт»", fontSize = fs(4.6f), color = muted, modifier = Modifier.weight(1f), maxLines = 1)
+                // Подвал как на листе: три строки слева и QR-код справа
+                Row(Modifier.padding(top = u * 3f).line(9), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        listOf("Сформировано в приложении «Бурт»", "Версия приложения: ${by.kucha.app.BuildConfig.VERSION_NAME}", "Время формирования: 21 час 30 минут")
+                            .forEach { Text(it, fontSize = fs(4.2f), color = muted, maxLines = 1, lineHeight = fs(5.6f)) }
+                    }
                     MiniQr(Modifier.size(u * 18f))
                 }
             }
@@ -2053,7 +2054,7 @@ private fun DemoChoice(title: String, sub: String, selected: Boolean, modifier: 
 }
 
 
-/** Миниатюра картинки «Поделиться»: лист A4 — шапка, цветные разделы, карточки буртов, QR-код. */
+/** Миниатюра картинки «Поделиться»: лист A4 — шапка, приглушённые разделы, карточки буртов, подвал и QR-код. */
 @Composable
 private fun MiniShareImage(modifier: Modifier = Modifier) {
     androidx.compose.foundation.Canvas(modifier.aspectRatio(1240f / 1754f).clip(RoundedCornerShape(4.dp))) {
@@ -2062,7 +2063,7 @@ private fun MiniShareImage(modifier: Modifier = Modifier) {
         val muted = Color(0xFFA0AAB6)
         val accent = Color(0xFF1B4F8A)
         val cardBg = Color(0xFFF1F4F8)
-        val rowColors = listOf(Color(0xFF1565C0), Color(0xFF2E7D32), Color(0xFFA9502F), Color(0xFF6A1B9A))
+        val rowColors = listOf(Color(0xFF8FB6D6), Color(0xFFCCC899), Color(0xFFCDAA98), Color(0xFFAFC6A3))
         fun rr(color: Color, x: Float, y: Float, w: Float, h: Float, r: Float = 10f) = drawRoundRect(
             color, Offset(x * u, y * u), androidx.compose.ui.geometry.Size(w * u, h * u), androidx.compose.ui.geometry.CornerRadius(r * u),
         )
@@ -2073,26 +2074,24 @@ private fun MiniShareImage(modifier: Modifier = Modifier) {
         drawRoundRect(accent, Offset(880 * u, 74 * u), androidx.compose.ui.geometry.Size(292 * u, 56 * u), androidx.compose.ui.geometry.CornerRadius(14 * u), style = androidx.compose.ui.graphics.drawscope.Stroke(3 * u))
         rr(accent, 68f, 172f, 1104f, 4f, 2f)
         var y = 206f
-        rr(Color(0xFF2E7D32), 68f, y, 1104f, 44f); y += 56f
+        rr(Color(0xFFCCC899), 68f, y, 1104f, 44f); y += 56f
         rr(cardBg, 68f, y, 1104f, 104f, 12f)
-        repeat(3) { i -> rr(if (i == 2) accent else ink, 92f + i * 368f, y + 50f, 180f, 36f, 6f) }
+        repeat(3) { i -> rr(ink, 92f + i * 368f, y + 50f, 180f, 36f, 6f) }
         y += 138f
-        rr(Color(0xFF1565C0), 68f, y, 1104f, 44f); y += 56f
+        rr(Color(0xFF8FB6D6), 68f, y, 1104f, 44f); y += 56f
         repeat(4) { i ->
             rr(cardBg, 68f, y, 1104f, 96f, 12f)
             drawCircle(rowColors[i], 24f * u, Offset(116f * u, (y + 48f) * u))
             rr(ink, 158f, y + 24f, 240f, 22f, 6f)
             rr(muted, 158f, y + 56f, 520f, 16f, 6f)
-            rr(rowColors[i], 1010f, y + 34f, 138f, 30f, 6f)
+            rr(ink, 1010f, y + 34f, 138f, 30f, 6f)
             y += 108f
         }
-        y += 22f
-        rr(Color(0xFFE3E7EC), 68f, y, 1104f, 44f); y += 56f
-        rr(cardBg, 68f, y, 1104f, 80f, 12f)
         val fy = 1754f - 156f
         rr(Color(0xFFC5CFD9), 68f, fy, 1104f, 2f, 1f)
-        rr(muted, 68f, fy + 26f, 560f, 16f)
-        rr(muted, 68f, fy + 54f, 420f, 16f)
+        rr(muted, 68f, fy + 24f, 520f, 15f)
+        rr(muted, 68f, fy + 50f, 360f, 15f)
+        rr(muted, 68f, fy + 76f, 460f, 15f)
         // QR-код
         val qx = 1060f; val qy = fy + 14f; val m = 112f / 21f
         for (yy in 0 until 21) for (xx in 0 until 21) {
