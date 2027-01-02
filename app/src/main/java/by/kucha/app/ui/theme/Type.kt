@@ -1,6 +1,7 @@
 package by.kucha.app.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -16,6 +17,7 @@ import kotlin.math.exp
  * Один вариативный файл (ось wght 100–900) — все начертания от Thin до Black без синтетики.
  * Файл урезан до латиницы, кириллицы, греческих букв и нужных знаков (№, ³, ×, −, ≈, стрелки).
  */
+@OptIn(ExperimentalTextApi::class)
 val Inter: FontFamily = FontFamily(
     listOf(100, 200, 300, 400, 500, 600, 700, 800, 900).map { w ->
         Font(
