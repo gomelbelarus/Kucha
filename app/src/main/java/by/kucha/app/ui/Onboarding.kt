@@ -1507,6 +1507,13 @@ private fun PrintedPaper(t: Float, u: androidx.compose.ui.unit.Dp, modifier: Mod
         shadowElevation = 16.dp,
         modifier = modifier.aspectRatio(1f / 1.414f),
     ) {
+        // Лист «Поделиться» рисуется системным шрифтом — и в демонстрации тоже, а не шрифтом интерфейса
+        androidx.compose.material3.ProvideTextStyle(
+            androidx.compose.material3.LocalTextStyle.current.copy(
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
+                letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified,
+            )
+        ) {
         Column {
             Box(Modifier.fillMaxWidth().height(u * 3.4f).background(accent).line(0))
             Column(Modifier.padding(horizontal = u * 16f, vertical = u * 10f)) {
@@ -1565,6 +1572,7 @@ private fun PrintedPaper(t: Float, u: androidx.compose.ui.unit.Dp, modifier: Mod
                     MiniQr(Modifier.size(u * 18f))
                 }
             }
+        }
         }
     }
 }

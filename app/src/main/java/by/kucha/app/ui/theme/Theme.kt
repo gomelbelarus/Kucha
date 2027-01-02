@@ -106,6 +106,7 @@ fun KuchaTheme(
         MaterialExpressiveTheme(
             colorScheme = scheme,
             motionScheme = MotionScheme.expressive(),
+            typography = KuchaTypography,
             content = content,
         )
     }
