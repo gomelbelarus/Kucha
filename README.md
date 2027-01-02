@@ -11,7 +11,7 @@
 
 ## Внешний вид
 
-Демонстрационные макеты версии 2.32 на Motorola Signature 27. На экранах — снимки приложения.
+Демонстрационные макеты версии 2.33 на Motorola Signature 27. На экранах — снимки приложения.
 
 ### Motorola Signature 27 — тёмная тема
 
@@ -47,4 +47,4 @@
 
 ---
 
-<sub>Лицензия [Apache 2.0](LICENSE) · [История версий](CHANGELOG.md) · Погода: фактические наблюдения г. Гомель (METAR, [aviationweather.gov](https://aviationweather.gov)), запасной источник — [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0)</sub>
+<sub>Лицензия [Apache 2.0](LICENSE) · [История версий](CHANGELOG.md) · Шрифт [Inter](https://rsms.me/inter/) ([SIL OFL 1.1](licenses/Inter-OFL.txt)) · Погода: фактические наблюдения г. Гомель (METAR, [aviationweather.gov](https://aviationweather.gov)), запасной источник — [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0)</sub>
